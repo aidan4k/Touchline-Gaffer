@@ -1,0 +1,858 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Touchline Manager</title>
+<meta name="claude:search" content="A football manager game in the browser. Pick a club from 15 leagues, choose a formation and tactics, sign and sell players, and play through seasons with live match commentary. Styled like a tactics board, similar in genre to Football Manager.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* layout: club scoreboard header, tab strip, two columns that stack on phones; tactics board is the centrepiece */
+:root{--bg:#eef1ec;--card:#fff;--fg:#14211a;--mute:#5a6b60;--line:#d3dbd2;--accent:#d8f22c;--ink:#14211a;--brand:#0e4b33;--on-brand:#f3f7ee;--pitch:#1f7a4d;--pitch2:#238655;--good:#18794e;--bad:#c0362c;--warn:#a96800;
+--disp:'Barlow Condensed','Arial Narrow',sans-serif;--body:'Barlow',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1410;--card:#141f19;--fg:#e7eee8;--mute:#93a69a;--line:#26362d;--brand:#0a2f21;--pitch:#155537;--pitch2:#185f3e;--good:#56c896;--bad:#ff7b6e;--warn:#e9ae45;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1410;--card:#141f19;--fg:#e7eee8;--mute:#93a69a;--line:#26362d;--brand:#0a2f21;--pitch:#155537;--pitch2:#185f3e;--good:#56c896;--bad:#ff7b6e;--warn:#e9ae45;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 var(--body);margin:0}
+h1,h2,h3{font-family:var(--disp);margin:0;line-height:1.05;text-wrap:balance}
+h1{font-size:2.3rem;font-weight:800}h2{font-size:1.4rem;font-weight:700;margin-bottom:10px}h3{font-size:1.1rem;margin:12px 0 6px}
+.wrap{max-width:1100px;margin:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{background:var(--brand);color:var(--on-brand);padding-block:14px}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between}
+.stats{display:flex;gap:22px;flex-wrap:wrap}.stat b{display:block;font:700 1.35rem var(--disp);font-variant-numeric:tabular-nums}.stat span{font-size:12px;opacity:.75}
+nav{display:flex;gap:4px;overflow-x:auto;padding-block:10px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--fg)}button:disabled{opacity:.45;cursor:default}
+button.on,button.go{background:var(--accent);border-color:var(--accent);color:var(--ink);font-weight:600}
+button.go{font:700 1.15rem var(--disp);padding:9px 20px}
+:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
+select,input,textarea{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:6px 8px;max-width:100%}
+main{padding-block:6px 40px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px;min-width:0;margin-bottom:14px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 6px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;color:var(--mute);font-size:12px}
+.num{text-align:right}tr.me{background:color-mix(in srgb,var(--accent) 28%,transparent)}
+.pos{display:inline-block;min-width:30px;text-align:center;font:700 13px var(--disp);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+.mute{color:var(--mute)}.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pitch{position:relative;width:100%;max-width:440px;margin:auto;aspect-ratio:3/4;border-radius:6px;background:repeating-linear-gradient(var(--pitch) 0 10%,var(--pitch2) 10% 20%);overflow:hidden}
+.pitch svg{position:absolute;inset:0;width:100%;height:100%}
+.pl{position:absolute;transform:translate(-50%,-50%);width:74px;background:none;border:0;padding:0;color:#fff;font-size:12px;line-height:1.15;text-align:center;text-shadow:0 1px 3px #000}
+.pl i{display:flex;margin:0 auto 2px;width:36px;height:36px;border-radius:50%;background:#f3f7ee;color:#14211a;align-items:center;justify-content:center;font:800 16px var(--disp);font-style:normal;text-shadow:none;border:2px solid #14211a}
+.pl.sel i{background:var(--accent);outline:3px solid var(--accent)}.pl span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tac{margin-bottom:12px}.tac label{font:700 1.05rem var(--disp);display:block;margin-bottom:4px}.seg{display:flex;flex-wrap:wrap;gap:4px}.tac small{color:var(--mute)}
+.score{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;text-align:center;font:700 1.35rem var(--disp)}
+.score b{font-size:3.2rem;background:var(--ink);color:var(--accent);border-radius:4px;padding:0 16px;font-variant-numeric:tabular-nums}
+.feed{max-height:340px;overflow-y:auto}.feed p{margin:0;padding:6px 0;border-bottom:1px solid var(--line)}.feed .goal{font-weight:600;background:color-mix(in srgb,var(--accent) 30%,transparent);padding-inline:6px}
+.clubs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.clubs button{text-align:left;white-space:normal}.clubs b{display:block;font:700 1.15rem var(--disp)}
+.note{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:10px 12px;margin-bottom:12px}
+@media(max-width:500px){.card{padding:10px}th,td{padding:5px 3px}td button{padding:4px 8px;display:block;margin:2px 0}}
+#mvwrap{max-width:680px;margin:0 auto 14px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #14211a;margin:0 6px}
+.press{max-width:620px;margin-inline:auto}.press .q{font:700 1.55rem/1.2 var(--disp);text-wrap:balance}
+.answers{display:grid;gap:8px}.answers button{white-space:normal;text-align:left;padding:10px 12px}
+</style>
+<div id="app"><div class="wrap"><h1>Touchline Manager</h1><p>Loading…</p></div></div>
+<script>
+// League: [id, name, nation, namePool, [ [club, strength, "Name|POS|rating|age;..."] ]]
+const DATA=[
+["eng","Premier League","England","en",[
+["Arsenal",87,"David Raya|GK|87|31;William Saliba|CB|89|25;Gabriel|CB|88|29;Jurriën Timber|FB|85|25;Riccardo Calafiori|FB|83|24;Piero Hincapié|CB|83|24;Ezri Konsa|CB|83|29;Declan Rice|DM|89|27;Martín Zubimendi|DM|85|27;Bruno Guimarães|CM|87|29;Martin Ødegaard|AM|86|28;Eberechi Eze|AM|84|28;Bukayo Saka|W|89|25;Noni Madueke|W|81|24;Christos Tzolis|W|80|24;Viktor Gyökeres|ST|85|28;Kai Havertz|ST|83|27"],
+["Aston Villa",81,"Zion Suzuki|GK|80|24;Pau Torres|CB|81|29;Taylor Harwood-Bellis|CB|78|24;Matty Cash|FB|80|29;Ian Maatsen|FB|79|24;Matteo Ruggeri|FB|79|24;Boubacar Kamara|DM|83|27;Amadou Onana|DM|81|25;João Gomes|CM|82|25;Leon Goretzka|CM|81|31;John McGinn|CM|80|32;Johan Manzambi|AM|80|21;Alejandro Garnacho|W|79|22;Ibrahim Mbaye|W|77|18;Nicolas Jackson|ST|80|25"],
+["Bournemouth",76,"Antoine Semenyo|W|0|0"],
+["Brentford",75,"Caoimhín Kelleher|GK|80|28;Nathan Collins|CB|79|25;Michael Kayode|FB|78|22;Mikkel Damsgaard|AM|79|26;Kevin Schade|W|78|25;Igor Thiago|ST|82|25"],
+["Brighton",77,"Bart Verbruggen|GK|80|24;Lewis Dunk|CB|77|35;Kaoru Mitoma|W|81|29;Yankuba Minteh|W|79|22;Georginio Rutter|AM|79|24;Luka Vušković|CB|79|19"],
+["Chelsea",83,"Emiliano Martínez|GK|85|34;Reece James|FB|85|27;Levi Colwill|CB|82|23;Maxence Lacroix|CB|82|26;Wesley Fofana|CB|79|26;Malo Gusto|FB|80|23;Marco Palestra|FB|79|21;Moisés Caicedo|DM|87|25;Valentín Barco|CM|79|22;Jordan Henderson|CM|74|36;Cole Palmer|AM|87|24;Morgan Rogers|AM|85|24;Pedro Neto|W|82|26;Estêvão|W|82|19;Geovany Quenda|W|79|19;João Pedro|ST|84|25;Emmanuel Emegha|ST|77|23;Danny Welbeck|ST|77|36"],
+["Coventry City",69,""],
+["Crystal Palace",75,"Dean Henderson|GK|81|29;Adam Wharton|CM|82|22;Daniel Muñoz|FB|80|30;Ismaïla Sarr|W|80|28;Jean-Philippe Mateta|ST|80|29"],
+["Everton",76,"Jordan Pickford|GK|83|32;Jarrad Branthwaite|CB|81|24;James Tarkowski|CB|79|34;James Garner|CM|80|25;Jack Grealish|W|79|31;Tyrique George|W|75|20"],
+["Fulham",75,"Bernd Leno|GK|80|34;Antonee Robinson|FB|80|29;Sander Berge|DM|78|28;Alex Iwobi|AM|79|30;Gonzalo García|ST|78|22"],
+["Hull City",68,"Matt Targett|FB|72|31"],
+["Ipswich Town",68,"Chuba Akpom|ST|73|31"],
+["Leeds United",74,"James Trafford|GK|79|24;Joe Rodon|CB|77|29;Ethan Ampadu|DM|78|26;Dominic Calvert-Lewin|ST|79|29"],
+["Liverpool",85,"Alisson|GK|87|34;Giorgi Mamardashvili|GK|82|26;Virgil van Dijk|CB|86|35;Ronald Araújo|CB|82|27;Jérémy Jacquet|CB|79|21;Jeremie Frimpong|FB|83|26;Milos Kerkez|FB|81|23;Conor Bradley|FB|79|23;Ryan Gravenberch|DM|85|24;Alexis Mac Allister|CM|84|28;Dominik Szoboszlai|CM|86|26;Florian Wirtz|AM|87|23;Bradley Barcola|W|85|24;Cody Gakpo|W|83|27;Víctor Muñoz|W|79|23;Alexander Isak|ST|86|27;Hugo Ekitike|ST|84|24"],
+["Manchester City",87,"Gianluigi Donnarumma|GK|89|27;Gerónimo Rulli|GK|79|34;Rúben Dias|CB|86|29;Joško Gvardiol|CB|85|24;Marc Guéhi|CB|85|26;Abdukodir Khusanov|CB|80|22;Matheus Nunes|FB|81|28;Rayan Aït-Nouri|FB|81|25;Nico O'Reilly|FB|83|21;Elliot Anderson|CM|85|24;Enzo Fernández|CM|85|25;Ayyoub Bouaddi|DM|82|19;Phil Foden|AM|84|26;Rayan Cherki|AM|85|23;Jérémy Doku|W|84|24;Iliman Ndiaye|W|82|26;Antoine Semenyo|W|84|26;Erling Haaland|ST|92|26"],
+["Manchester United",82,"Senne Lammens|GK|82|24;Matthijs de Ligt|CB|82|27;Leny Yoro|CB|80|21;Lisandro Martínez|CB|82|28;Harry Maguire|CB|79|33;Diogo Dalot|FB|80|27;Luke Shaw|FB|80|31;Patrick Dorgu|FB|80|22;Kobbie Mainoo|CM|83|21;Carlos Baleba|DM|82|22;Andrey Santos|DM|80|22;Youri Tielemans|CM|82|29;Bruno Fernandes|AM|88|32;Bryan Mbeumo|W|84|27;Amad Diallo|W|81|24;Matheus Cunha|AM|83|27;Benjamin Šeško|ST|82|23"],
+["Newcastle United",79,"Lukáš Horníček|GK|78|24;Nick Pope|GK|78|34;Malick Thiaw|CB|82|25;Sven Botman|CB|80|26;Lewis Hall|FB|82|22;Amar Dedić|FB|78|24;Tino Livramento|FB|81|24;Nico González|DM|80|24;Joelinton|CM|80|30;Bazoumana Touré|W|79|20;Harvey Barnes|W|80|29;Anthony Elanga|W|79|24;Matías Fernandez-Pardo|ST|79|21;Yoane Wissa|ST|79|30"],
+["Nottingham Forest",75,"Matz Sels|GK|79|34;Murillo|CB|82|24;Nikola Milenković|CB|80|29;Morgan Gibbs-White|AM|83|26;Liam Delap|ST|78|23;Chris Wood|ST|76|35"],
+["Sunderland",74,"Robin Roefs|GK|80|23;Kevin Danso|CB|77|28;Nordi Mukiele|FB|78|29;Granit Xhaka|CM|82|34;Habib Diarra|CM|76|22"],
+["Tottenham",82,"Antonín Kinský|GK|78|23;Martin Dúbravka|GK|74|37;Micky van de Ven|CB|85|25;Jan Paul van Hecke|CB|82|26;Marcos Senesi|CB|81|29;Pedro Porro|FB|83|27;Destiny Udogie|FB|80|24;Andrew Robertson|FB|80|32;Sandro Tonali|CM|86|26;Mateus Fernandes|CM|82|22;Conor Gallagher|CM|80|26;Xavi Simons|AM|82|23;James Maddison|AM|81|30;Mohammed Kudus|W|82|26;Savinho|W|81|22;Mykhailo Mudryk|W|74|25;Omar Marmoush|ST|82|27;Dominic Solanke|ST|80|29"]]],
+["esp","La Liga","Spain","es",[
+["Alavés",73,""],["Athletic Club",80,"Unai Simón|GK|85|29;Dani Vivian|CB|81|27;Oihan Sancet|AM|82|26;Nico Williams|W|85|24;Iñaki Williams|W|81|32"],
+["Atlético Madrid",83,"Jan Oblak|GK|86|33;Cristian Romero|CB|86|28;Robin Le Normand|CB|81|30;Dávid Hancko|CB|82|29;Álex Grimaldo|FB|85|31;Marcos Llorente|FB|83|31;Morten Hjulmand|DM|84|27;Pablo Barrios|CM|82|23;Koke|CM|79|34;Álex Baena|AM|83|25;Lee Kang-in|AM|81|25;Ademola Lookman|W|83|29;Giuliano Simeone|W|80|24;Julián Álvarez|ST|88|26;Alexander Sørloth|ST|81|31"],
+["Barcelona",88,"Joan García|GK|86|25;Wojciech Szczęsny|GK|77|36;Jules Koundé|FB|85|28;Pau Cubarsí|CB|85|19;Eric García|CB|82|25;Alejandro Balde|FB|82|23;João Cancelo|FB|82|32;Rodri|DM|89|30;Pedri|CM|91|24;Frenkie de Jong|CM|85|29;Fermín López|AM|84|23;Dani Olmo|AM|84|28;Gavi|CM|82|22;Lamine Yamal|W|93|19;Raphinha|W|89|30;Anthony Gordon|W|84|25;Karim Adeyemi|W|80|24;Gabriel Jesus|ST|79|29"],
+["Celta Vigo",75,"Iago Aspas|ST|77|39"],["Deportivo La Coruña",71,"Pierre-Emerick Aubameyang|ST|78|37"],["Elche",72,""],["Espanyol",73,""],["Getafe",72,"Dani Carvajal|FB|78|34"],["Levante",71,""],["Málaga",68,""],["Osasuna",74,"Ante Budimir|ST|80|35"],["Racing Santander",69,""],["Rayo Vallecano",74,"Isi Palazón|W|78|31"],
+["Real Betis",78,"Isco|AM|82|34;Antony|W|80|26;Dani Ceballos|CM|78|30"],
+["Real Madrid",89,"Thibaut Courtois|GK|89|34;Andriy Lunin|GK|80|27;Trent Alexander-Arnold|FB|85|28;Denzel Dumfries|FB|83|30;Marc Cucurella|FB|84|28;Álvaro Carreras|FB|82|23;Éder Militão|CB|84|28;Dean Huijsen|CB|83|21;Ibrahima Konaté|CB|84|27;Antonio Rüdiger|CB|82|33;Aurélien Tchouaméni|DM|85|26;Federico Valverde|CM|88|28;Eduardo Camavinga|CM|82|24;Jude Bellingham|AM|90|23;Arda Güler|AM|85|21;Bernardo Silva|CM|85|32;Vinícius Júnior|W|89|26;Yan Diomande|W|84|20;Rodrygo|W|83|25;Kylian Mbappé|ST|93|28"],
+["Real Sociedad",76,"Álex Remiro|GK|82|31;Takefusa Kubo|W|80|25;Mikel Oyarzabal|ST|84|29"],["Sevilla",74,""],["Valencia",74,"Harvey Elliott|AM|77|23"],
+["Villarreal",80,"Nicolas Pépé|W|80|31;Ayoze Pérez|ST|80|33"]]],
+["ita","Serie A","Italy","it",[
+["Atalanta",79,"Marco Carnesecchi|GK|83|26;Éderson|CM|82|27;Charles De Ketelaere|AM|81|25;Gianluca Scamacca|ST|80|27"],
+["Bologna",76,"Riccardo Orsolini|W|81|29"],["Cagliari",72,""],
+["Como",79,"Robert Sánchez|GK|78|29;Trevoh Chalobah|CB|79|27;Nico Paz|AM|85|22;Máximo Perrone|CM|79|23"],
+["Fiorentina",75,"David de Gea|GK|81|36;Radu Drăgușin|CB|75|24;Franco Mastantuono|W|79|19;Moise Kean|ST|82|26"],
+["Frosinone",68,""],["Genoa",72,""],
+["Inter Milan",85,"Ivan Provedel|GK|80|32;Josep Martínez|GK|79|28;Alessandro Bastoni|CB|87|27;Manuel Akanji|CB|83|31;John Stones|CB|81|32;Yann Bisseck|CB|81|26;Djed Spence|FB|80|26;Federico Dimarco|FB|86|29;Nicolò Barella|CM|87|29;Hakan Çalhanoğlu|DM|84|32;Curtis Jones|CM|80|25;Petar Sučić|CM|79|23;Piotr Zieliński|CM|79|32;Lautaro Martínez|ST|88|29;Marcus Thuram|ST|84|29;Pio Esposito|ST|79|21"],
+["Juventus",82,"Guglielmo Vicario|GK|82|30;Michele Di Gregorio|GK|80|29;Gleison Bremer|CB|84|29;Pierre Kalulu|CB|81|26;Jhon Lucumí|CB|80|28;Andrea Cambiaso|FB|80|26;Manuel Locatelli|DM|81|28;Khéphren Thuram|CM|82|25;Weston McKennie|CM|81|28;Pape Sarr|CM|79|24;Teun Koopmeiners|CM|79|28;Kenan Yıldız|AM|85|21;Francisco Conceição|W|81|24;Kerim Alajbegović|W|79|19;Randal Kolo Muani|ST|80|28;Jonathan David|ST|80|26;Nick Woltemade|ST|80|24;Loïs Openda|ST|77|26"],
+["Lazio",76,"Mattia Zaccagni|W|80|31"],["Lecce",71,""],
+["AC Milan",82,"Mike Maignan|GK|86|31;Mario Gila|CB|81|26;Strahinja Pavlović|CB|82|25;Fikayo Tomori|CB|79|29;Davide Bartesaghi|FB|77|21;Luka Modrić|CM|83|41;Adrien Rabiot|CM|83|31;Youssouf Fofana|DM|80|27;Samuele Ricci|DM|79|25;Christian Pulisic|W|84|28;Diego Moreira|W|80|22;Alexis Saelemaekers|W|79|27;Gonçalo Ramos|ST|82|25"],
+["Monza",69,""],
+["Napoli",83,"Vanja Milinković-Savić|GK|80|29;Alex Meret|GK|81|29;Alessandro Buongiorno|CB|82|27;Amir Rrahmani|CB|82|32;Benoît Badiashile|CB|76|25;Giovanni Di Lorenzo|FB|82|33;Scott McTominay|CM|85|30;Kevin De Bruyne|AM|83|35;Stanislav Lobotka|DM|83|32;Frank Anguissa|CM|82|31;David Neres|W|81|29;Matteo Politano|W|80|33;Rasmus Højlund|ST|82|23"],
+["Parma",72,""],
+["Roma",81,"Mile Svilar|GK|85|27;Evan Ndicka|CB|82|27;Manu Koné|CM|83|25;Matías Soulé|W|81|23;Paulo Dybala|AM|81|33;Donyell Malen|ST|82|27"],
+["Sassuolo",73,"Domenico Berardi|W|80|32"],["Torino",73,""],["Udinese",73,""],["Venezia",68,""]]],
+["ger","Bundesliga","Germany","de",[
+["Bayern Munich",89,"Manuel Neuer|GK|83|40;Jonas Urbig|GK|80|23;Dayot Upamecano|CB|86|28;Jonathan Tah|CB|85|30;Kim Min-jae|CB|82|30;Alphonso Davies|FB|83|26;Konrad Laimer|FB|83|29;Josip Stanišić|FB|81|26;Joshua Kimmich|DM|89|31;Aleksandar Pavlović|CM|84|22;Jamal Musiala|AM|88|23;Lennart Karl|AM|80|18;Ismael Saibari|AM|82|25;Michael Olise|W|91|25;Luis Díaz|W|87|29;Harry Kane|ST|92|33"],
+["Borussia Dortmund",82,"Gregor Kobel|GK|86|29;Nico Schlotterbeck|CB|85|27;Waldemar Anton|CB|81|30;Julian Ryerson|FB|80|29;Felix Nmecha|CM|82|26;Ethan Nwaneri|AM|78|19;Serhou Guirassy|ST|84|30"],
+["RB Leipzig",80,"Christopher Nkunku|AM|80|29;Castello Lukeba|CB|82|24;Xaver Schlager|CM|79|29;Antonio Nusa|W|80|21"],
+["VfB Stuttgart",80,"Alexander Nübel|GK|80|30;Maximilian Mittelstädt|FB|80|29;Angelo Stiller|CM|83|25;Deniz Undav|ST|83|30"],
+["Bayer Leverkusen",81,"Edmond Tapsoba|CB|82|27;Jarell Quansah|CB|81|23;Exequiel Palacios|CM|82|28;Malik Tillman|AM|80|24;Moussa Diaby|W|80|27;Patrik Schick|ST|83|30"],
+["Eintracht Frankfurt",77,"Jonathan Burkardt|ST|81|26"],["Hoffenheim",76,"Andrej Kramarić|ST|79|35"],["Freiburg",76,"Vincenzo Grifo|W|80|33;Matthias Ginter|CB|78|32"],["Union Berlin",73,""],["Mainz 05",74,"Nadiem Amiri|CM|80|30"],["Borussia Mönchengladbach",73,""],["Werder Bremen",73,"Karl Hein|GK|74|24"],["Augsburg",73,""],["1. FC Köln",72,"Mikey Moore|W|74|19"],["Hamburger SV",72,"Fábio Vieira|AM|78|26"],["Schalke 04",69,"Edin Džeko|ST|72|40"],["Elversberg",67,""],["Paderborn",67,""]]],
+["fra","Ligue 1","France","fr",[
+["Paris Saint-Germain",89,"Matvey Safonov|GK|82|27;Lucas Chevalier|GK|82|25;Achraf Hakimi|FB|89|28;Marquinhos|CB|86|32;Willian Pacho|CB|86|25;Illia Zabarnyi|CB|81|24;Nuno Mendes|FB|89|24;Lucas Digne|FB|78|33;Vitinha|CM|91|26;João Neves|CM|88|22;Fabián Ruiz|CM|85|30;Warren Zaïre-Emery|CM|83|20;Ousmane Dembélé|ST|90|29;Khvicha Kvaratskhelia|W|90|25;Désiré Doué|W|87|21;Maghnes Akliouche|AM|83|24;Mika Godts|W|82|21;Ferran Torres|ST|82|26"],
+["Angers",70,""],["Auxerre",70,""],["Brest",72,""],["Le Havre",69,""],["Le Mans",66,""],["Lens",78,"Florian Thauvin|AM|78|33"],["Lille",77,"Olivier Giroud|ST|73|40"],["Lorient",70,""],
+["Lyon",78,"Corentin Tolisso|CM|81|32;Pavel Šulc|AM|80|26"],["Marseille",79,"Mason Greenwood|W|83|25;Leonardo Balerdi|CB|80|27;Pierre-Emile Højbjerg|CM|81|31"],["Monaco",79,"Lamine Camara|CM|80|22;Folarin Balogun|ST|80|25;Ansu Fati|W|77|24"],["Nice",73,""],["Paris FC",72,"Ciro Immobile|ST|72|36"],["Rennes",77,"Esteban Lepaul|ST|80|26"],["Strasbourg",75,"Filip Jørgensen|GK|77|24"],["Toulouse",72,""],["Troyes",67,""]]],
+["por","Primeira Liga","Portugal","pt",[
+["Porto",81,"Diogo Costa|GK|86|27;Jan Bednarek|CB|80|30;Jakub Kiwior|CB|80|26;Victor Froholdt|CM|81|20;Rodrigo Mora|AM|79|19;Samu Aghehowa|ST|82|22"],
+["Benfica",80,"Anatoliy Trubin|GK|82|25;António Silva|CB|80|23;Enzo Barrenechea|DM|77|25;Claudio Echeverri|AM|76|20;Vangelis Pavlidis|ST|83|28"],
+["Sporting CP",80,"Rui Silva|GK|80|32;Gonçalo Inácio|CB|82|25;Pedro Gonçalves|AM|82|28;Luis Suárez|ST|83|29"],
+["Braga",76,"Ricardo Horta|AM|80|32"],["Académico de Viseu",62,""],["Alverca",64,""],["Arouca",66,""],["Casa Pia",65,""],["Estoril Praia",67,""],["Estrela da Amadora",64,""],["Famalicão",70,""],["Gil Vicente",69,""],["Marítimo",65,""],["Moreirense",68,""],["Nacional",65,""],["Rio Ave",67,""],["Santa Clara",68,""],["Vitória de Guimarães",72,""]]],
+["ned","Eredivisie","Netherlands","nl",[
+["PSV Eindhoven",80,"Jerdy Schouten|DM|80|29;Joey Veerman|CM|81|28;Ivan Perišić|W|77|37;Guus Til|AM|78|29"],
+["Ajax",76,"Davy Klaassen|CM|74|33;Wout Weghorst|ST|74|34"],["Feyenoord",77,"Raheem Sterling|W|76|32;Ayase Ueda|ST|80|28"],
+["AZ",74,""],["Twente",73,""],["Utrecht",72,""],["NEC",72,""],["Groningen",69,""],["Heerenveen",68,""],["Sparta Rotterdam",67,""],["Go Ahead Eagles",67,""],["Fortuna Sittard",65,""],["PEC Zwolle",65,""],["Excelsior",64,""],["Telstar",63,""],["Cambuur",63,""],["Willem II",63,""],["ADO Den Haag",63,""]]],
+["bel","Belgian Pro League","Belgium","be",[
+["Club Brugge",77,"Hans Vanaken|AM|80|34;Nicolò Tresoldi|ST|78|22"],["Union SG",75,""],["Anderlecht",73,""],["Genk",73,""],["Gent",71,""],["Antwerp",70,""],["Sint-Truiden",69,"Kota Takai|CB|72|22"],["Mechelen",67,""],["Charleroi",67,""],["Standard Liège",68,""],["Westerlo",66,""],["OH Leuven",65,""],["Cercle Brugge",66,""],["Zulte Waregem",64,""],["La Louvière",63,""],["Beveren",63,""],["Kortrijk",61,""],["Lommel",61,"Sverre Nypan|CM|72|20"]]],
+["tur","Süper Lig","Turkey","tr",[
+["Galatasaray",81,"Uğurcan Çakır|GK|81|30;Davinson Sánchez|CB|80|30;Abdülkerim Bardakcı|CB|78|32;Lucas Torreira|DM|81|30;Gabriel Sara|CM|80|27;Leroy Sané|W|81|30;Rafael Leão|W|84|27;Victor Osimhen|ST|87|28"],
+["Fenerbahçe",80,"Ederson|GK|83|33;Milan Škriniar|CB|81|31;Nathan Aké|CB|80|31;N'Golo Kanté|DM|80|35;Marco Asensio|AM|81|30;Anderson Talisca|AM|79|32;Romelu Lukaku|ST|80|33"],
+["Trabzonspor",77,"André Onana|GK|79|30;Fabinho|DM|78|33;Mohamed Salah|W|85|34"],
+["Beşiktaş",76,"Leandro Trossard|W|80|32;Orkun Kökçü|CM|81|26"],
+["Başakşehir",71,""],["Samsunspor",71,""],["Göztepe",70,""],["Konyaspor",67,""],["Alanyaspor",67,""],["Rizespor",67,""],["Gaziantep",65,""],["Kasımpaşa",65,""],["Kocaelispor",65,""],["Gençlerbirliği",64,""],["Eyüpspor",63,""],["Amed",63,""],["Çorum",62,""],["Erzurumspor",62,""]]],
+["bra","Brasileirão","Brazil","br",[
+["Flamengo",79,"Agustín Rossi|GK|79|31;Léo Ortiz|CB|78|31;Giorgian de Arrascaeta|AM|83|32;Lucas Paquetá|CM|81|29;Jorginho|DM|77|35;Pedro|ST|80|29"],
+["Palmeiras",78,"Gustavo Gómez|CB|79|33;Andreas Pereira|CM|78|31;Flaco López|ST|78|26;Vitor Roque|ST|79|21"],
+["Santos",71,"Neymar|AM|80|34;Philippe Coutinho|AM|74|34"],["Corinthians",73,"Hugo Souza|GK|77|27;Memphis Depay|ST|79|32"],
+["Athletico Paranaense",71,""],["Atlético Mineiro",74,"Hulk|ST|74|40"],["Bahia",73,"Everton Ribeiro|AM|73|37;Alejo Véliz|ST|73|23"],["Botafogo",74,""],["Chapecoense",64,""],["Coritiba",67,""],["Cruzeiro",75,"Matheus Pereira|AM|79|30;Kaio Jorge|ST|78|24"],["Fluminense",73,"Thiago Silva|CB|72|42"],["Grêmio",72,""],["Internacional",71,""],["Mirassol",69,""],["Red Bull Bragantino",70,""],["Remo",65,""],["São Paulo",73,""],["Vasco da Gama",72,""],["Vitória",67,""]]],
+["arg","Liga Profesional","Argentina","ar",[
+["Boca Juniors",74,"Leandro Paredes|DM|80|32;Edinson Cavani|ST|72|39"],["River Plate",75,"Franco Armani|GK|74|40"],["Racing",73,""],["Aldosivi",61,""],["Argentinos Juniors",69,""],["Atlético Tucumán",65,""],["Banfield",65,""],["Barracas Central",65,""],["Belgrano",68,""],["Central Córdoba",65,""],["Defensa y Justicia",66,""],["Deportivo Riestra",65,""],["Estudiantes de La Plata",71,""],["Estudiantes de Río Cuarto",61,""],["Gimnasia La Plata",65,""],["Gimnasia Mendoza",63,""],["Huracán",68,""],["Independiente",70,""],["Independiente Rivadavia",67,""],["Instituto",65,""],["Lanús",70,""],["Newell's Old Boys",66,""],["Platense",67,""],["Rosario Central",72,"Ángel Di María|W|79|38"],["San Lorenzo",69,""],["Sarmiento",63,""],["Talleres",69,""],["Tigre",67,""],["Unión",67,""],["Vélez Sarsfield",70,""]]],
+["usa","Major League Soccer","USA","us",[
+["Inter Miami",76,"Lionel Messi|AM|86|39;Luis Suárez|ST|74|39;Rodrigo De Paul|CM|78|32;Casemiro|DM|79|34"],["LAFC",74,"Hugo Lloris|GK|76|40;Son Heung-min|ST|81|34;Denis Bouanga|W|79|32"],["Chicago Fire",71,"Robert Lewandowski|ST|82|38"],["Orlando City",70,"Antoine Griezmann|AM|82|35"],["Vancouver Whitecaps",74,"Thomas Müller|AM|76|37"],["LA Galaxy",69,"Marco Reus|AM|74|37;Riqui Puig|CM|77|27"],["San Diego FC",71,"Anders Dreyer|W|78|28"],["CF Montréal",65,"Alexis Sánchez|AM|72|38"],
+["Atlanta United",69,"Miguel Almirón|W|76|32"],["Austin FC",66,""],["Charlotte FC",69,""],["Colorado Rapids",66,""],["Columbus Crew",70,""],["D.C. United",64,""],["FC Cincinnati",72,"Evander|AM|79|28"],["FC Dallas",67,""],["Houston Dynamo",66,""],["Minnesota United",69,""],["Nashville SC",70,"Hany Mukhtar|AM|77|31"],["New England Revolution",66,""],["New York City FC",69,""],["Red Bull New York",68,""],["Philadelphia Union",71,""],["Portland Timbers",67,""],["Real Salt Lake",67,""],["San Jose Earthquakes",67,"Timo Werner|ST|75|30"],["Seattle Sounders",71,""],["Sporting Kansas City",64,""],["St. Louis City",65,""],["Toronto FC",65,""]]],
+["mex","Liga MX","Mexico","es",[
+["América",74,""],["Cruz Azul",74,""],["Monterrey",74,"Sergio Canales|AM|79|35"],["Tigres",74,"Ángel Correa|AM|79|31"],["Toluca",75,"Paulinho|ST|78|34"],["Guadalajara",72,""],["Pachuca",70,""],["Pumas UNAM",70,"Keylor Navas|GK|76|40"],["Atlante",63,""],["Atlas",65,""],["Atlético San Luis",65,""],["Juárez",66,""],["León",68,""],["Necaxa",67,""],["Puebla",63,""],["Querétaro",63,""],["Santos Laguna",65,""],["Tijuana",67,""]]],
+["ksa","Saudi Pro League","Saudi Arabia","sa",[
+["Al-Hilal",80,"Yassine Bounou|GK|83|35;Theo Hernández|FB|82|29;Kalidou Koulibaly|CB|78|35;Rúben Neves|CM|83|29;Sergej Milinković-Savić|CM|81|31;Gabriel Martinelli|W|81|25;Crysencio Summerville|W|80|25;Karim Benzema|ST|81|39;Ollie Watkins|ST|82|31"],
+["Al-Nassr",79,"Bento|GK|78|27;Mohamed Simakan|CB|79|26;Iñigo Martínez|CB|79|35;Samu Costa|DM|79|26;João Félix|AM|83|27;Kingsley Coman|W|82|30;Sadio Mané|W|79|34;Cristiano Ronaldo|ST|81|41"],
+["Al-Ahli",78,"Édouard Mendy|GK|79|34;Roger Ibañez|CB|80|28;Merih Demiral|CB|78|28;Franck Kessié|CM|79|30;Francisco Trincão|W|82|27;Eduard Spertsyan|AM|79|26;Galeno|W|79|29;Ivan Toney|ST|81|30"],
+["Al-Qadsiah",76,"Koen Casteels|GK|78|34;Tijjani Reijnders|CM|84|28;Julián Quiñones|W|79|29;Mateo Retegui|ST|81|27"],
+["Al-Ittihad",76,"Predrag Rajković|GK|78|31;Houssem Aouar|AM|78|28;Georginio Wijnaldum|CM|74|36;Steven Bergwijn|W|79|29"],
+["Al-Ettifaq",70,""],["Al-Shabab",69,"Yannick Carrasco|W|77|33"],["Al-Taawoun",68,""],["NEOM",69,"Alexandre Lacazette|ST|75|35"],["Al-Fateh",65,""],["Al-Fayha",64,""],["Al-Kholood",63,""],["Al-Riyadh",63,"Trézéguet|W|75|32"],["Al-Hazem",62,""],["Al-Khaleej",66,"Musa Barrow|ST|74|28"],["Al-Diriyah",65,"Idrissa Gueye|DM|74|37;Chancel Mbemba|CB|73|32"],["Abha",63,"Nabil Fekir|AM|75|33"],["Al-Faisaly",61,""]]],
+["sco","Scottish Premiership","Scotland","sc",[
+["Celtic",73,"Callum McGregor|CM|76|33"],["Rangers",72,""],["Heart of Midlothian",70,"Lawrence Shankland|ST|74|31"],["Hibernian",66,""],["Motherwell",65,""],["Aberdeen",64,""],["Dundee United",62,""],["Kilmarnock",60,""],["Falkirk",61,""],["Dundee",60,""],["St Mirren",61,"Calvin Ramsay|FB|65|23"],["St Johnstone",59,""]]]
+];
+const NAMES={
+en:["Jack Harry Ollie Callum Mason Lewis Ryan Joe Tyler Kieran Reece Ethan Liam Jamie","Walker Hughes Bennett Carter Cole Fletcher Hayes Mills Porter Shaw Ward Brooks Ellis Grant Palmer"],
+es:["Pablo Javi Sergio Álex Hugo Diego Iker Mario Adrián Raúl Luis Carlos Emiliano Santiago","García López Ortega Navarro Molina Vidal Ramos Serrano Castro Ibáñez Herrera Rojas Medina Fuentes"],
+it:["Luca Marco Matteo Lorenzo Davide Simone Andrea Nicolò Filippo Gabriele Tommaso","Rossi Bianchi Romano Ricci Marino Greco Conti Ferri Moretti Gallo Fontana Villa Sartori"],
+de:["Lukas Jonas Leon Finn Niklas Paul Felix Tim Moritz Jannik Florian","Müller Becker Wagner Hoffmann Schulz Krüger Braun Vogt Keller Brandt Seidel Lorenz"],
+fr:["Lucas Enzo Théo Mathis Hugo Yanis Rayan Antoine Mamadou Ibrahim Noah","Martin Bernard Dubois Moreau Laurent Girard Fontaine Diallo Traoré Mercier Blanc Faure"],
+pt:["João Diogo Tiago Rui Pedro Gonçalo André Miguel Afonso Duarte","Silva Santos Ferreira Pereira Costa Oliveira Martins Sousa Lopes Marques Teixeira"],
+nl:["Daan Sem Luuk Thijs Jesse Ruben Bram Niels Sven Mats","de Vries Jansen Bakker Visser Smit Mulder de Boer Bos Vos Peters Hendriks Kuipers"],
+be:["Arne Wout Maxime Senne Louis Noah Kobe Elias Mathias","Peeters Janssens Maes Jacobs Mertens Willems Claes Dubois Lambert Goossens"],
+tr:["Emre Arda Mert Kerem Yusuf Burak Kaan Berk Enes Deniz","Yılmaz Kaya Demir Şahin Çelik Aydın Özdemir Arslan Doğan Koç Kurt"],
+br:["Gabriel Lucas Matheus Kauã Wesley Caio Rafael Vinícius Igor Thiago","Silva Souza Alves Rocha Lima Barbosa Ribeiro Nascimento Moura Teixeira Freitas"],
+ar:["Franco Tomás Agustín Matías Nicolás Lautaro Facundo Valentín Ezequiel","González Rodríguez Fernández Sosa Romero Benítez Acosta Aguirre Ledesma Godoy Quiroga"],
+us:["Tyler Brandon Caden Diego Jalen Cole Mateo Aidan Owen Julian","Miller Johnson Reyes Carter Nguyen Ramirez Brooks Coleman Hayes Ortiz Sullivan"],
+sa:["Salem Fahad Nawaf Saud Abdullah Faisal Turki Mohammed Sultan","Al-Harbi Al-Otaibi Al-Ghamdi Al-Qahtani Al-Zahrani Al-Shehri Al-Mutairi Al-Anazi"],
+sc:["Scott Ross Fraser Euan Callum Lewis Craig Kyle Greg","McLean Campbell Stewart Robertson Murray Fraser Kerr Docherty Sinclair Boyd"]};
+const POS=["GK","CB","FB","DM","CM","AM","W","ST"];
+const TEMPLATE=["GK","GK","GK","CB","CB","CB","CB","FB","FB","FB","FB","DM","DM","CM","CM","CM","AM","AM","W","W","W","ST","ST","ST"];
+const FORMS={
+"4-3-3":[["GK",50,91],["FB",14,72],["CB",37,76],["CB",63,76],["FB",86,72],["CM",30,52],["DM",50,60],["CM",70,52],["W",18,25],["ST",50,15],["W",82,25]],
+"4-4-2":[["GK",50,91],["FB",14,72],["CB",37,76],["CB",63,76],["FB",86,72],["W",14,45],["CM",38,50],["CM",62,50],["W",86,45],["ST",36,18],["ST",64,18]],
+"4-2-3-1":[["GK",50,91],["FB",14,72],["CB",37,76],["CB",63,76],["FB",86,72],["DM",37,58],["DM",63,58],["W",18,33],["AM",50,35],["W",82,33],["ST",50,14]],
+"4-1-4-1":[["GK",50,91],["FB",14,72],["CB",37,76],["CB",63,76],["FB",86,72],["DM",50,62],["W",14,40],["CM",37,42],["CM",63,42],["W",86,40],["ST",50,15]],
+"3-5-2":[["GK",50,91],["CB",26,74],["CB",50,77],["CB",74,74],["FB",10,48],["CM",32,50],["DM",50,61],["CM",68,50],["FB",90,48],["ST",36,18],["ST",64,18]],
+"3-4-3":[["GK",50,91],["CB",26,74],["CB",50,77],["CB",74,74],["FB",12,49],["CM",38,52],["CM",62,52],["FB",88,49],["W",18,23],["ST",50,15],["W",82,23]],
+"5-3-2":[["GK",50,91],["FB",10,65],["CB",29,75],["CB",50,78],["CB",71,75],["FB",90,65],["CM",30,48],["CM",50,52],["CM",70,48],["ST",36,19],["ST",64,19]]};
+const TACTICS={
+mentality:["Mentality",["Park the bus","Cautious","Balanced","Positive","All-out attack"],"Attack more and you leave more space behind."],
+passing:["Style",["Possession","Mixed","Direct","Counter-attack"],"Counters punish attacking sides. Possession needs a good midfield."],
+pressing:["Pressing",["Low block","Mid block","High press"],"High press wins the ball but tires players. It struggles against direct play."],
+line:["Defensive line",["Deep","Standard","High"],"A high line is risky against direct and counter-attacking teams."],
+tempo:["Tempo",["Patient","Normal","Fast"],"Fast creates more and concedes more."],
+width:["Width",["Narrow","Normal","Wide"],"Wide play needs two wingers. It opens up back threes."]};
+const DEFT={form:"4-3-3",mentality:2,passing:1,pressing:1,line:1,tempo:1,width:1};
+
+const rnd=(a,b)=>a+Math.random()*(b-a), ri=(a,b)=>Math.floor(rnd(a,b+1)), pick=a=>a[ri(0,a.length-1)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=ri(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+let G=null;
+
+function genPlayer(pool,pos,r,age,club){
+ const [f,l]=NAMES[pool];const fs=f.split(" ");let ls=l.split(" ");
+ // two-word Dutch surnames
+ if(pool==="nl")ls=["de Vries","Jansen","Bakker","Visser","Smit","Mulder","de Boer","Bos","Vos","Peters","Hendriks","Kuipers"];
+ return {id:G.nextId++,n:pick(fs)+" "+pick(ls),p:pos,r:clamp(Math.round(r),40,94),a:age,c:club,f:100,inj:0,g:0,as:0,ap:0,gen:1};
+}
+function newWorld(){
+ G={nextId:1,players:{},clubs:[],season:2026};
+ DATA.forEach(([lid,lname,nation,pool,clubs])=>clubs.forEach(([name,str,list])=>{
+  const c={id:G.clubs.length,n:name,l:lid,s:str,sq:[]};G.clubs.push(c);
+  const reals=[];
+  list.split(";").filter(Boolean).forEach(s=>{const [n,p,r,a]=s.split("|");if(!+r)return;
+   reals.push({id:G.nextId++,n,p,r:+r,a:+a,c:c.id,f:100,inj:0,g:0,as:0,ap:0,gen:0});});
+  const left=reals.map(p=>p.p);const out=reals.slice();
+  TEMPLATE.forEach(pos=>{const i=left.indexOf(pos);if(i>=0){left.splice(i,1);return}
+   const better=reals.length>11?-6:-1;
+   out.push(genPlayer(pool,pos,str+better+rnd(-5,2),ri(18,33),c.id));});
+  out.forEach(p=>{G.players[p.id]=p;c.sq.push(p.id)});
+ }));
+}
+const club=id=>G.clubs[id], P=id=>G.players[id], squad=c=>c.sq.map(P), leagueOf=id=>DATA.find(d=>d[0]===id);
+function value(p){
+ let v=Math.pow(1.21,p.r-70)*9;
+ v*=p.a<=20?1.6:p.a<=23?1.4:p.a<=27?1.15:p.a<=29?1:p.a<=31?.7:p.a<=33?.45:p.a<=35?.25:.12;
+ return Math.max(.1,v<10?Math.round(v*10)/10:Math.round(v));
+}
+const money=v=>"£"+(v>=10?Math.round(v):Math.round(v*10)/10)+"m";
+function baseBudget(c){let b=Math.pow(1.13,c.s-70)*15;if(c.l==="ksa"&&c.s>74)b*=1.6;if(c.l==="eng")b*=1.35;return Math.round(clamp(b,2,260));}
+
+const NEAR={GK:{},CB:{FB:.9,DM:.9},FB:{CB:.9,W:.88,DM:.86},DM:{CM:.96,CB:.9,FB:.86},CM:{DM:.96,AM:.95,W:.86},AM:{CM:.95,W:.94,ST:.9},W:{AM:.95,ST:.9,FB:.84,CM:.86},ST:{W:.9,AM:.9}};
+const fit=(p,pos)=>p.p===pos?1:(NEAR[p.p][pos]||(p.p==="GK"||pos==="GK"?.45:.76));
+const eff=(p,pos)=>p.r*fit(p,pos)*(.82+.18*p.f/100);
+function bestXI(c,form){
+ const slots=FORMS[form],xi=new Array(11).fill(null),used=new Set();
+ const avail=squad(c).filter(p=>!p.inj);
+ // natural positions first, then fill gaps
+ for(const pass of [0,1]) slots.forEach(([pos],i)=>{if(xi[i])return;
+  let best=null,bs=-1;for(const p of avail){if(used.has(p.id)||(pass===0&&p.p!==pos))continue;const s=eff(p,pos);if(s>bs){bs=s;best=p}}
+  if(pass===0&&best){const alt=Math.max(0,...avail.filter(p=>!used.has(p.id)&&p.p!==pos).map(p=>eff(p,pos)));if(alt>bs+5)best=null;}
+  if(best){xi[i]=best.id;used.add(best.id)}});
+ return xi;
+}
+function aiTactics(c,opp){
+ const d=c.s-opp.s, t={...DEFT};
+ t.form=["4-3-3","4-2-3-1","4-4-2","3-5-2","4-1-4-1","3-4-3"][c.id%6];
+ if(d>6){t.mentality=3;t.pressing=2;t.line=2;t.passing=0}
+ else if(d<-6){t.mentality=1;t.pressing=0;t.line=0;t.passing=3}
+ else{t.passing=c.id%3;t.pressing=c.id%2+1}
+ return t;
+}
+// Team numbers from the eleven on the pitch plus the tactics
+function power(side,opp){
+ const slots=FORMS[side.t.form],t=side.t,o=opp.t;
+ const g={d:[],m:[],a:[]};
+ side.xi.forEach((id,i)=>{if(id==null)return;const [pos]=slots[i],v=eff(P(id),pos);
+  if(pos==="GK"){g.d.push(v,v)}else if(pos==="CB"||pos==="FB"){g.d.push(v);if(pos==="FB")g.a.push(v-4)}
+  else if(pos==="DM"){g.m.push(v);g.d.push(v)}else if(pos==="CM"){g.m.push(v)}
+  else if(pos==="AM"){g.m.push(v);g.a.push(v)}else{g.a.push(v,v)}});
+ const av=x=>x.length?x.reduce((s,v)=>s+v,0)/x.length:45;
+ const count=p=>slots.filter(s=>p.includes(s[0])).length;
+ const nd=count(["CB","FB"]), nm=count(["DM","CM","AM"]), nf=count(["W","ST"]);
+ let att=av(g.a)*.62+av(g.m)*.38+(nf-2.5)*1.4;
+ let def=av(g.d)*.72+av(g.m)*.28+(nd-4)*1.8+(count(["DM"])-.7)*.8;
+ let ctl=av(g.m)+(nm-3)*2.2;
+ const m=t.mentality-2;att+=2.3*m;def-=2*m;
+ const press=t.pressing-1;ctl+=2.4*press;if(press>0)ctl+=o.passing===0?1.8:o.passing===2?-3.5:0;
+ const line=t.line-1;ctl+=1.4*line;att+=.6*line;if(o.passing===2||o.passing===3)def-=2.8*line;else def+=.5*line;
+ if(t.passing===0){ctl+=3}
+ if(t.passing===2){att+=1.6;ctl-=2.5}
+ if(t.passing===3){att+=(o.mentality-2)*1.7+(o.line-1)*2;ctl-=3}
+ const tempo=t.tempo-1;att+=1.4*tempo;def-=1.1*tempo;ctl-=1.2*tempo;
+ const wingers=count(["W","FB"]);
+ if(t.width===2)att+=(wingers>=4?1.6:-1.5)+(FORMS[o.form].filter(s=>s[0]==="CB").length===3?1.2:0);
+ if(t.width===0){ctl+=1.6;att-=.6}
+ const men=11-side.xi.filter(x=>x!=null).length;
+ att-=men*4;def-=men*4;ctl-=men*5;
+ // your dressing-room mood lifts or drags the whole side
+ const mood=side.cid===G.me?((G.morale??50)-50)/20:0;
+ return {att:att+mood,def:def+mood,ctl:ctl+mood};
+}
+function makeSide(cid,xi,t,home){return {cid,xi:xi.slice(),t:{...t},home,g:0,sh:0,sot:0,poss:0,subs:0,off:new Set(),yel:new Set(),played:new Set(xi.filter(x=>x!=null)),rat:{}}}
+function newMatch(h,a){
+ const mk=(cid,oid,home)=>{const c=club(cid);
+  if(cid===G.me){fixXI();return makeSide(cid,G.xi,G.tac,home)}
+  const t=aiTactics(c,club(oid));return makeSide(cid,bestXI(c,t.form),t,home)};
+ const s=[mk(h,a,true),mk(a,h,false)];
+ return {min:0,s,log:[],start:s.map(S=>S.xi.slice())};
+}
+const lastName=p=>p.n.split(" ").slice(-1)[0];
+function scorer(side,exclude){
+ const w={ST:10,W:6,AM:5,CM:2.5,DM:1,FB:.9,CB:.8,GK:0};const slots=FORMS[side.t.form];
+ const list=side.xi.map((id,i)=>id==null||id===exclude?null:[id,w[slots[i][0]]*Math.pow(P(id).r/75,5)]).filter(Boolean);
+ let x=Math.random()*list.reduce((s,v)=>s+v[1],0);for(const [id,v] of list){x-=v;if(x<=0)return P(id)}return P(list[0][0]);
+}
+const keeper=side=>{const id=side.xi[0]!=null?side.xi[0]:side.xi.find(x=>x!=null);return P(id)};
+function step(M){
+ M.min++;
+ const [H,A]=M.s,pw=[power(H,A),power(A,H)];
+ const share=clamp(.5+(pw[0].ctl-pw[1].ctl)/70+(H.t.passing===0?.06:0)-(A.t.passing===0?.06:0),.27,.73);
+ const mine=Math.random()<share?0:1;M.s[mine].poss++;
+ M.s.forEach((S,i)=>{
+  const O=M.s[1-i],sh=i?1-share:share,ev=(type,txt,pid)=>M.log.push({m:M.min,side:i,type,txt,pid});
+  let lam=1.13*Math.exp((pw[i].att-pw[1-i].def)/37)*(.65+.7*sh)*(S.home?1.12:.92);
+  lam*=1+.06*(S.t.mentality-2+S.t.tempo-1);
+  if(Math.random()<lam*8.5/90){
+   S.sh++;const p=scorer(S),k=keeper(O),q=clamp(.12*Math.pow(eff(p,p.p)/Math.max(50,eff(k,"GK")),3),.04,.28),x=Math.random();
+   if(x<q){S.sot++;S.g++;p.g++;let a=Math.random()<.72?scorer(S,p.id):null;if(a)a.as++;
+    ev("goal",`GOAL! ${p.n} scores for ${club(S.cid).n}`+(a?`, set up by ${lastName(a)}.`:"."),p.id)}
+   else if(x<q+.25){S.sot++;if(Math.random()<.5)ev("save",`${k.n} saves from ${lastName(p)}.`,p.id)}
+   else if(x<q+.33)ev("miss",pick([`${p.n} hits the post.`,`${p.n} puts it just wide.`,`${p.n} blazes over from close range.`]),p.id)
+  }
+  const on=S.xi.filter(x=>x!=null);
+  const foul=.019*(1+.3*(S.t.pressing-1));
+  if(Math.random()<foul&&on.length>8){const id=pick(on),p=P(id);if(p.p!=="GK"){
+    if(S.yel.has(id)||Math.random()<.025){S.xi[S.xi.indexOf(id)]=null;S.off.add(id);ev("red",`Red card: ${p.n} is sent off.`,id)}
+    else{S.yel.add(id);ev("yellow",`Booking for ${p.n}.`)}}}
+  const drain=.17*[.75,1,1.4][S.t.pressing]*[.9,1,1.15][S.t.tempo];
+  S.xi.forEach(id=>{if(id==null)return;const p=P(id);p.f=Math.max(20,p.f-drain*(p.a>32?1.3:1)*(p.p==="GK"?.3:1));
+   if(Math.random()<.00018*(p.f<60?3:1)){p.inj=ri(1,6);ev("injury",`${p.n} is injured and limps off.`,id);
+    const slot=S.xi.indexOf(id);S.xi[slot]=null;S.off.add(id);
+    const sub=benchFor(S,slot);if(sub&&S.subs<5)doSub(M,i,slot,sub.id)}});
+  if(S.cid!==G.me&&[60,70,80].includes(M.min)&&S.subs<5){
+   let worst=null;S.xi.forEach((id,s)=>{if(id!=null&&s>0&&(worst===null||P(id).f<P(S.xi[worst]).f))worst=s});
+   if(worst!==null){const sub=benchFor(S,worst);if(sub)doSub(M,i,worst,sub.id)}}
+  if(S.cid!==G.me&&M.min===70){if(S.g<O.g)S.t.mentality=Math.min(4,S.t.mentality+1);else if(S.g>O.g)S.t.mentality=Math.max(0,S.t.mentality-1)}
+ });
+}
+function benchFor(S,slot){const pos=FORMS[S.t.form][slot][0];
+ return squad(club(S.cid)).filter(p=>!p.inj&&!S.off.has(p.id)&&!S.played.has(p.id)).sort((a,b)=>eff(b,pos)-eff(a,pos))[0]}
+function doSub(M,i,slot,inId){const S=M.s[i];if(S.subs>=5||S.played.has(inId))return false;
+ const out=S.xi[slot];
+ // a slot emptied by a red card cannot be refilled
+ if(out==null&&![...S.off].some(id=>P(id).inj))return false;
+ if(out!=null){S.off.add(out)}
+ S.xi[slot]=inId;S.played.add(inId);S.subs++;
+ M.log.push({m:M.min,side:i,type:"sub",txt:`${club(S.cid).n}: ${P(inId).n} comes on${out!=null?" for "+lastName(P(out)):""}.`});return true;
+}
+
+/* ---------- season ---------- */
+function fixtures(ids){
+ let t=shuffle(ids);if(t.length%2)t.push(null);const n=t.length,rounds=[];
+ for(let r=0;r<n-1;r++){const g=[];for(let i=0;i<n/2;i++){const a=t[i],b=t[n-1-i];if(a!=null&&b!=null)g.push((r+i)%2?[a,b]:[b,a])}rounds.push(g);t.splice(1,0,t.pop())}
+ // leagues of 30 play once; others home and away
+ return n>24?rounds:rounds.concat(rounds.map(g=>g.map(([a,b])=>[b,a])));
+}
+const blankRow=()=>({p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0,form:""});
+function startSeason(){
+ const ids=G.clubs.filter(c=>c.l===club(G.me).l).map(c=>c.id);
+ G.fx=fixtures(ids);G.round=0;G.table={};ids.forEach(i=>G.table[i]=blankRow());G.results=[];G.offers=[];
+ const order=ids.slice().sort((a,b)=>club(b).s-club(a).s),rank=order.indexOf(G.me)+1,n=ids.length;
+ G.goal=rank<=2?[1,"Win the league"]:rank<=6?[Math.min(rank+1,5),`Finish in the top ${Math.min(rank+1,5)}`]:rank<=n/2?[Math.ceil(n/2),"Finish in the top half"]:[n-3,"Stay out of the bottom three"];
+}
+function record(h,a,hg,ag){
+ [[h,hg,ag],[a,ag,hg]].forEach(([id,f,c])=>{const r=G.table[id];r.p++;r.gf+=f;r.ga+=c;const k=f>c?"W":f<c?"L":"D";r[k.toLowerCase()]++;r.pts+=f>c?3:f===c?1:0;r.form=(r.form+k).slice(-5)});
+}
+const standings=()=>Object.keys(G.table).map(Number).sort((a,b)=>{const x=G.table[a],y=G.table[b];return y.pts-x.pts||(y.gf-y.ga)-(x.gf-x.ga)||y.gf-x.gf||club(a).n.localeCompare(club(b).n)});
+const myGame=()=>G.fx[G.round]&&G.fx[G.round].find(g=>g.includes(G.me));
+function windowOpen(){const n=G.fx.length,m=Math.floor(n/2);return G.round<=4||(G.round>=m&&G.round<m+4)}
+function finishRound(M){
+ const played=new Set();
+ const apply=m=>{m.s.forEach(S=>S.played.forEach(id=>{P(id).ap++;played.add(id)}));record(m.s[0].cid,m.s[1].cid,m.s[0].g,m.s[1].g)};
+ const hurt=new Set(Object.values(G.players).filter(p=>p.inj).map(p=>p.id));
+ const res=[];let newMatchFrom=null;
+ (G.fx[G.round]||[]).forEach(([h,a])=>{let m;
+  if(M&&(h===G.me||a===G.me))m=M;else{m=newMatch(h,a);while(m.min<90)step(m)}
+  if(h===G.me||a===G.me)newMatchFrom=m;
+  apply(m);res.push([h,a,m.s[0].g,m.s[1].g])});
+ G.results.push(res);G.round++;
+ const own=res.find(r=>r[0]===G.me||r[1]===G.me);
+ G.press=null;
+ if(own){const d=(own[2]-own[3])*(own[0]===G.me?1:-1);G.morale=clamp(Math.round(50+((G.morale??50)-50)*.75)+(d>0?3:d<0?-3:0),0,100)}
+ // recovery
+ Object.keys(G.table).forEach(cid=>squad(club(+cid)).forEach(p=>{p.f=Math.min(100,p.f+(played.has(p.id)?17:30));if(p.inj&&hurt.has(p.id))p.inj--}));
+ const mine=res.find(r=>r[0]===G.me||r[1]===G.me);
+ if(mine&&mine[0]===G.me){G.budget=Math.round((G.budget+(club(G.me).s>78?2:club(G.me).s>70?.8:.3))*10)/10}
+ makeOffers();fixXI();
+ if(own)buildPress(M||newMatchFrom);
+}
+function makeOffers(){
+ if(!windowOpen()){G.offers=[];return}
+ G.offers=G.offers.filter(o=>P(o.p).c===G.me&&o.until>G.round);
+ const mine=squad(club(G.me));
+ mine.forEach(p=>{if(G.offers.length>=4||G.offers.some(o=>o.p===p.id))return;
+  const listed=G.listed.includes(p.id);
+  if(Math.random()<(listed?.55:p.r>=80?.025:.004)){
+   const buyers=G.clubs.filter(c=>c.id!==G.me&&Math.abs(c.s-p.r)<=6&&baseBudget(c)>=value(p)*.6);
+   if(buyers.length)G.offers.push({p:p.id,c:pick(buyers).id,fee:Math.max(.1,Math.round(value(p)*rnd(listed?.75:1.05,listed?1.15:1.5)*10)/10),until:G.round+2})}});
+}
+function move(pid,to){const p=P(pid),from=club(p.c);from.sq=from.sq.filter(i=>i!==pid);club(to).sq.push(pid);p.c=to;
+ G.listed=G.listed.filter(i=>i!==pid);G.offers=G.offers.filter(o=>o.p!==pid);
+ if(from.id!==G.me){const pool=leagueOf(from.l)[3],have=squad(from).filter(q=>q.p===p.p).length;
+  if(have<2||from.sq.length<20){const y=genPlayer(pool,p.p,from.s-rnd(4,9),ri(17,21),from.id);G.players[y.id]=y;from.sq.push(y.id)}}
+}
+function asking(p){
+ const c=club(p.c),rank=squad(c).sort((a,b)=>b.r-a.r).findIndex(q=>q.id===p.id);
+ const m=rank<3?1.65:rank<11?1.3:1.05;return Math.max(.2,Math.round(value(p)*m*10)/10);
+}
+function willJoin(p){
+ const me=club(G.me),pull=me.s+(me.l==="eng"?3:["esp","ita","ger","fra"].includes(me.l)?2:me.l==="ksa"?4:0)+(p.a>=33?5:p.a<=21?2:0);
+ return p.r<=pull+4;
+}
+function endSeason(){
+ const tab=standings(),pos=tab.indexOf(G.me)+1,n=tab.length,me=club(G.me);
+ const prize=Math.round(baseBudget(me)*(.2+.45*(n-pos)/(n-1)));
+ const top=squad(me).sort((a,b)=>b.g-a.g)[0];
+ const summary={season:G.season,pos,champ:club(tab[0]).n,met:pos<=G.goal[0],prize,top:top.n+" ("+top.g+" goals)",pts:G.table[G.me].pts};
+ G.history.push(summary);G.budget=Math.round((G.budget+prize)*10)/10;G.season++;
+ Object.values(G.players).forEach(p=>{
+  p.a++;p.g=p.as=p.ap=0;p.f=100;p.inj=0;
+  if(p.a<=21)p.r+=ri(1,5);else if(p.a<=24)p.r+=ri(0,3);else if(p.a<=29)p.r+=ri(-1,1);else if(p.a<=33)p.r+=ri(-2,0);else p.r+=ri(-4,-1);
+  p.r=clamp(p.r,40,94);});
+ G.clubs.forEach(c=>{const pool=leagueOf(c.l)[3];
+  squad(c).filter(p=>p.a>=35&&Math.random()<(p.a-34)*.25).forEach(p=>{
+   c.sq=c.sq.filter(i=>i!==p.id);delete G.players[p.id];
+   const y=genPlayer(pool,p.p,c.s-rnd(6,12),ri(17,19),c.id);G.players[y.id]=y;c.sq.push(y.id)});
+ });
+ G.listed=G.listed.filter(i=>P(i));G.morale=50;G.press=null;startSeason();fixXI();G.summary=summary;
+}
+function fixXI(){
+ const me=club(G.me),auto=bestXI(me,G.tac.form);
+ G.xi=(G.xi||auto).map(id=>id!=null&&P(id)&&P(id).c===G.me&&!P(id).inj?id:null);
+ G.xi.forEach((id,i)=>{if(id!=null)return;const pos=FORMS[G.tac.form][i][0];
+  const c=squad(me).filter(p=>!p.inj&&!G.xi.includes(p.id)).sort((a,b)=>eff(b,pos)-eff(a,pos))[0];if(c)G.xi[i]=c.id});
+}
+function newCareer(cid){
+ newWorld();G.me=cid;G.tac={...DEFT};G.listed=[];G.history=[];G.budget=baseBudget(club(cid));G.morale=50;G.asked=[];G.press=null;startSeason();G.xi=bestXI(club(cid),G.tac.form);fixXI();
+}
+function pack(){const o={...G,players:Object.values(G.players).map(p=>[p.id,p.n,p.p,p.r,p.a,p.c,Math.round(p.f),p.inj,p.g,p.as,p.ap,p.gen]),clubs:G.clubs.map(c=>[c.n,c.l,c.s,c.sq])};delete o.summary;return JSON.stringify(o)}
+function unpack(s){const o=JSON.parse(s);const players={};o.players.forEach(a=>{players[a[0]]={id:a[0],n:String(a[1]).replace(/[<>&"]/g,""),p:a[2],r:a[3],a:a[4],c:a[5],f:a[6],inj:a[7],g:a[8],as:a[9],ap:a[10],gen:a[11]}});
+ o.players=players;o.clubs=o.clubs.map((c,i)=>({id:i,n:String(c[0]).replace(/[<>&"]/g,""),l:c[1],s:c[2],sq:c[3]}));
+ if(!FORMS[o.tac.form]||!o.clubs[o.me])throw 1;o.morale=Number.isFinite(o.morale)?o.morale:50;return o}
+/* ---------- live pitch graphic ---------- */
+const still=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+const VZ={cv:null,m:null};
+function vizReset(){
+ Object.assign(VZ,{m:M,pos:new Map(),ball:{x:.5,y:.5},side:0,slot:9,next:0,act:null,seen:0,poss:[0,0],last:0});
+}
+function vizMount(){
+ const host=document.getElementById("mv");if(!host)return;
+ if(!VZ.cv){VZ.cv=document.createElement("canvas");VZ.cv.setAttribute("role","img");VZ.cv.setAttribute("aria-label","Animated view of the match. Goals and chances are also listed in the commentary.");
+  VZ.cv.style.cssText="display:block;width:100%;aspect-ratio:105/68;border-radius:6px"}
+ if(VZ.m!==M)vizReset();
+ host.appendChild(VZ.cv);
+ if(!VZ.raf)VZ.raf=requestAnimationFrame(vizFrame);
+}
+// called after each simulated minute
+function vizMinute(){
+ const now=performance.now(),d=M.s.map((S,i)=>S.poss-VZ.poss[i]);VZ.poss=M.s.map(S=>S.poss);
+ const fresh=M.log.slice(VZ.seen);VZ.seen=M.log.length;
+ const e=fresh.find(x=>x.type==="goal")||fresh.find(x=>x.type==="save"||x.type==="miss")||fresh.find(x=>x.type==="red"||x.type==="yellow"||x.type==="injury");
+ if(e&&["goal","save","miss"].includes(e.type)){
+  let slot=M.s[e.side].xi.indexOf(e.pid);if(slot<0)slot=9;
+  VZ.side=e.side;VZ.slot=slot;VZ.act={type:e.type,side:e.side,name:P(e.pid)?lastName(P(e.pid)):"",t:now,len:e.type==="goal"?2200:900,y:e.type==="miss"?(Math.random()<.5?.36:.64):rnd(.46,.54)};
+  M.hold=now+VZ.act.len;
+ }else{
+  if(e)VZ.act={type:e.type,side:e.side,text:e.txt,t:now,len:900};
+  const want=d[1]>d[0]?1:0;if(want!==VZ.side){VZ.side=want;VZ.slot=ri(5,7)}
+ }
+}
+// where a player wants to be, as a fraction of the pitch; the home side attacks to the right
+function vizTarget(side,i,now){
+ const S=M.s[side],t=S.t,[pos,fx,fy]=FORMS[t.form][i],depth=(100-fy)/100,has=VZ.side===side;
+ const bx=side?1-VZ.ball.x:VZ.ball.x;
+ let x=pos==="GK"?.04+Math.max(0,bx-.5)*.08:depth*.66+.04+(bx-.5)*.42+(has?.1:-.02)+(t.line-1)*.05+(t.mentality-2)*.02;
+ let y=.5+(fx/100-.5)*[.78,.96,1.1][t.width]*(has?1:.82)+(VZ.ball.y-.5)*(pos==="GK"?.1:.22)*(side?-1:1);
+ if(!still){x+=Math.sin(now/700+i*2.1+side)*.012;y+=Math.cos(now/900+i*1.7+side*3)*.016}
+ x=clamp(x,.03,.95);y=clamp(y,.05,.95);
+ return side?{x:1-x,y:1-y}:{x,y};
+}
+function vizFrame(now){
+ if(!M||VZ.m!==M){VZ.raf=null;return}
+ VZ.raf=requestAnimationFrame(vizFrame);
+ const c=VZ.cv,w=c.clientWidth,h=c.clientHeight;if(!w)return;
+ const dpr=window.devicePixelRatio||1;
+ if(c.width!==Math.round(w*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
+ const g=c.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+ const dt=Math.min(64,now-(VZ.last||now));VZ.last=now;
+ const k=still?1:1-Math.exp(-dt/220);
+ let a=VZ.act;if(a&&now-a.t>a.len){
+  if(a.type==="goal"){VZ.side=1-a.side;VZ.slot=9;VZ.ball={x:.5,y:.5}}
+  else if(a.type==="save"||a.type==="miss"){VZ.side=1-a.side;VZ.slot=0}
+  a=VZ.act=null}
+ const shot=a&&["goal","save","miss"].includes(a.type),playing=!!timer;
+ // passing
+ if(playing&&!shot&&now>VZ.next){
+  VZ.next=now+rnd(280,620);const xi=M.s[VZ.side].xi;
+  const opts=xi.map((id,i)=>id==null||i===VZ.slot?null:i).filter(i=>i!=null);
+  const from=VZ.pos.get(VZ.side+":"+VZ.slot);
+  opts.sort((p,q)=>{const d=i=>{const o=VZ.pos.get(VZ.side+":"+i);return o&&from?Math.hypot(o.x-from.x,o.y-from.y):1};return d(p)-d(q)});
+  if(opts.length)VZ.slot=opts[ri(0,Math.min(5,opts.length-1))];
+ }
+ if(M.s[VZ.side].xi[VZ.slot]==null)VZ.slot=M.s[VZ.side].xi.findIndex(x=>x!=null);
+ // pitch
+ for(let i=0;i<10;i++){g.fillStyle=i%2?"#238655":"#1f7a4d";g.fillRect(i*w/10,0,w/10+1,h)}
+ const m=w*.025,X=v=>m+v*(w-2*m),Y=v=>m+v*(h-2*m),L=(x1,y1,x2,y2)=>g.strokeRect(X(x1),Y(y1),X(x2)-X(x1),Y(y2)-Y(y1));
+ g.strokeStyle="#ffffff90";g.lineWidth=1.5;L(0,0,1,1);L(.5,0,.5,1);L(0,.21,.157,.79);L(.843,.21,1,.79);L(0,.37,.052,.63);L(.948,.37,1,.63);L(-.018,.446,0,.554);L(1,.446,1.018,.554);
+ g.beginPath();g.arc(X(.5),Y(.5),w*.087,0,7);g.stroke();
+ // players
+ const r=Math.max(6,w*.019),mine=M.s[0].cid===G.me?0:1;
+ g.textAlign="center";g.textBaseline="middle";
+ M.s.forEach((S,s)=>S.xi.forEach((id,i)=>{
+  const key=s+":"+i;if(id==null){VZ.pos.delete(key);return}
+  let t=vizTarget(s,i,playing||shot?now:0);
+  if(shot&&s===a.side&&i===VZ.slot)t={x:s?.14:.86,y:.5+(a.y-.5)*.6};
+  const p=VZ.pos.get(key)||{...t};p.x+=(t.x-p.x)*k;p.y+=(t.y-p.y)*k;VZ.pos.set(key,p);
+  g.beginPath();g.arc(X(p.x),Y(p.y),r,0,7);
+  g.fillStyle=s===mine?"#d8f22c":"#ff6b5e";g.fill();
+  g.lineWidth=i===0?3:1.5;g.strokeStyle=i===0?"#fff":"#14211a";g.stroke();
+ }));
+ // ball
+ const holder=VZ.pos.get(VZ.side+":"+VZ.slot);let goal={x:.5,y:.5},fast=k;
+ if(shot){const age=now-a.t,dir=a.side?0:1;
+  if(age<300&&holder)goal=holder;
+  else{goal=a.type==="goal"?{x:dir?1.012:-.012,y:a.y}:a.type==="save"?{x:dir?.955:.045,y:a.y}:{x:dir?1.02:-.02,y:a.y};fast=still?1:1-Math.exp(-dt/90)}}
+ else if(holder){goal={x:holder.x+(VZ.side?-.012:.012),y:holder.y};fast=still?1:1-Math.exp(-dt/110)}
+ VZ.ball.x+=(goal.x-VZ.ball.x)*fast;VZ.ball.y+=(goal.y-VZ.ball.y)*fast;
+ g.beginPath();g.arc(X(VZ.ball.x),Y(VZ.ball.y),r*.55,0,7);g.fillStyle="#fff";g.fill();g.lineWidth=1.5;g.strokeStyle="#000";g.stroke();
+ // labels
+ const size=Math.max(11,w*.022);
+ const tag=(text,x,y,big)=>{const f=big?size*2.4:size;g.font=`700 ${f}px 'Barlow Condensed','Arial Narrow',sans-serif`;
+  const tw=g.measureText(text).width+f*.7,cx=clamp(x,tw/2+2,w-tw/2-2);
+  g.fillStyle=big?"#d8f22c":"#14211acc";g.fillRect(cx-tw/2,y-f*.65,tw,f*1.3);g.fillStyle=big?"#14211a":"#fff";g.fillText(text,cx,y+1)};
+ const id=M.s[VZ.side].xi[VZ.slot];
+ if(holder&&id!=null&&!(a&&a.type==="goal"))tag(lastName(P(id)),X(holder.x),Y(holder.y)-r-size*.8);
+ if(a){
+  if(a.type==="goal"&&now-a.t>450){tag("GOAL!",w/2,h*.4,true);tag(`${a.name} · ${club(M.s[a.side].cid).n}`,w/2,h*.4+size*2.6)}
+  else if(a.type==="save"&&now-a.t>350)tag("Saved",w/2,h*.14);
+  else if(a.type==="miss"&&now-a.t>350)tag("Off target",w/2,h*.14);
+  else if(a.text)tag(a.text,w/2,h*.92);
+ }
+}
+/* ---------- post-match interviews ---------- */
+// answer: [what you say, morale change (or [best, worst] for a gamble), how the room takes it]
+const QS=[
+{id:"bigwin",w:3,if:f=>f.diff>=3,q:f=>`${f.score} against ${f.opp}. Was that the best you've seen from this team?`,a:[
+ ["The players were outstanding. All credit to them.",4,"The dressing room enjoys hearing that."],
+ ["We're only getting started. Others should be worried.",[6,-4],"A bold headline for tomorrow."],
+ ["Good, not perfect. There's more to come.",1,"Calm heads. Nobody gets carried away."]]},
+{id:"win",w:2,if:f=>f.diff>0&&f.diff<3,q:f=>`A ${f.score} win over ${f.opp}. What made the difference?`,a:[
+ ["The attitude. They fought for every ball.",3,"The players appreciate the praise."],
+ ["We got the tactics right.",[2,-1],"Some players feel you took the credit."],
+ ["Three points is all that matters today.",1,"Short and sensible."]]},
+{id:"draw",w:2,if:f=>f.diff===0,q:f=>`It finished ${f.score}. A point gained or two dropped?`,a:[
+ ["A point gained. We showed character.",2,"The squad takes it as a vote of confidence."],
+ ["Two dropped. We expect more of ourselves.",[4,-3],"You've set the bar high."],
+ ["It's a long season. We move on.",0,"The reporters wanted more than that."]]},
+{id:"loss",w:3,if:f=>f.diff<0,q:f=>`A ${f.score} defeat to ${f.opp}. What went wrong?`,a:[
+ ["That's on me. I picked the team and the plan.",3,"The players know you have their backs."],
+ ["Some players didn't turn up. They know who they are.",[4,-7],"That will be talked about all week."],
+ ["Fine margins. The performance was better than the score.",1,"Not everyone is convinced."]]},
+{id:"heavy",w:4,if:f=>f.diff<=-3,q:f=>`The fans will be hurting after that. Do you owe them an apology?`,a:[
+ ["Yes. They deserved far better, and we're sorry.",2,"Honesty goes down well."],
+ ["We need them behind us now more than ever.",1,"A steady answer."],
+ ["I don't apologise for a football match.",[1,-6],"That has not gone down well."]]},
+{id:"upsetwin",w:5,if:f=>f.diff>0&&f.gap<=-5,q:f=>`Nobody gave you a chance against ${f.opp}. Did you believe?`,a:[
+ ["Every one of us did. This group fears nobody.",5,"The squad is buzzing."],
+ ["We had a plan and followed it perfectly.",3,"The players feel well prepared."],
+ ["Honestly? I'd have taken a draw.",-1,"A few players look surprised."]]},
+{id:"upsetloss",w:5,if:f=>f.diff<=0&&f.gap>=7,q:f=>`You were expected to beat ${f.opp} comfortably. Is that unacceptable?`,a:[
+ ["Yes. That is nowhere near our standard.",[4,-4],"A sharp message to the squad."],
+ ["Give them credit, they defended superbly.",1,"Gracious, if a bit soft."],
+ ["The lads are hurting. They'll respond.",3,"The players feel supported."]]},
+{id:"hattrick",w:8,if:f=>f.top&&f.top.n>=3,q:f=>`A hat-trick for ${f.top.name}! How good can he be?`,a:[
+ ["One of the best I've ever worked with.",4,"He's walking on air."],
+ ["He takes the ball home, the team takes the points.",3,"The whole squad shares the moment."],
+ ["He should have had four.",[3,-3],"Hard to tell if he saw the joke."]]},
+{id:"brace",w:4,if:f=>f.top&&f.top.n===2,q:f=>`Two goals for ${f.top.name} today. Is he your main man now?`,a:[
+ ["He's in superb form. Long may it last.",3,"A boost for your forward."],
+ ["We don't have a main man. We have a team.",2,"The others like that."],
+ ["He still has plenty to prove.",[2,-4],"He may not love that one."]]},
+{id:"young",w:6,if:f=>f.young,q:f=>`${f.young.name}, ${f.young.age} years old, on the scoresheet. What's his ceiling?`,a:[
+ ["As high as he wants. He's special.",[4,-2],"Big words for young shoulders."],
+ ["He's earned it, but let him develop quietly.",3,"Senior players approve."],
+ ["He was lucky to be in the right place.",-3,"The youngster looks deflated."]]},
+{id:"supersub",w:6,if:f=>f.supersub,q:f=>`${f.supersub} came off the bench and scored. Should he have started?`,a:[
+ ["He's making my job very difficult.",3,"He leaves with a grin."],
+ ["The plan was always to use him late.",2,"It sounds like you had it all mapped out."],
+ ["One goal doesn't change my team.",-2,"The substitutes take note."]]},
+{id:"late",w:7,if:f=>f.lateWinner,q:f=>`A winner in the ${f.lateWinner} minute! How's your heart rate?`,a:[
+ ["That's why we love this game!",4,"The celebrations carry on."],
+ ["We never stop. That's who we are.",4,"A line the players will remember."],
+ ["We shouldn't have left it so late.",[2,-2],"A touch of cold water."]]},
+{id:"lateblow",w:7,if:f=>f.lateBlow,q:f=>`Conceding in the ${f.lateBlow} minute must sting. A lapse in concentration?`,a:[
+ ["We'll work on it. No blame on anyone.",2,"The defenders are relieved."],
+ ["Yes, and it can't happen again.",[3,-3],"The back line hears you loud and clear."],
+ ["Luck wasn't with us.",0,"The reporters move on."]]},
+{id:"comeback",w:8,if:f=>f.comeback,q:f=>`You were behind and turned it around. What did you tell them?`,a:[
+ ["To believe in each other. They did the rest.",5,"Spirit in the camp is high."],
+ ["A few tactical tweaks did the job.",2,"The pundits nod along."],
+ ["Things I can't repeat on camera.",[4,-2],"The room laughs."]]},
+{id:"clean",w:2,if:f=>f.ga===0,q:f=>`A clean sheet today. How pleased are you with ${f.keeper} and the defence?`,a:[
+ ["Rock solid, every one of them.",3,"The back line stands taller."],
+ ["Defending starts with the forwards.",2,"The whole team feels included."],
+ ["They weren't really tested.",-2,"The goalkeeper isn't impressed."]]},
+{id:"red",w:7,if:f=>f.red,q:f=>`Your thoughts on ${f.red}'s red card?`,a:[
+ ["I'll defend my player. It was harsh.",[3,-1],"Loyal, though the officials may remember."],
+ ["He let the team down and he knows it.",[2,-4],"Tough words."],
+ ["I haven't seen it back yet.",0,"The oldest answer in the book."]]},
+{id:"injury",w:5,if:f=>f.injured,q:f=>`${f.injured} went off injured. How worried are you?`,a:[
+ ["We'll give him all the time he needs.",2,"The squad likes that you protect players."],
+ ["It's a chance for someone else to step up.",[3,-2],"The reserves prick up their ears."],
+ ["The medical team will tell us more.",0,"Nothing to report."]]},
+{id:"wasted",w:4,if:f=>f.diff<=0&&f.poss>=58,q:f=>`You had ${f.poss}% of the ball and didn't win. Is the possession pointless?`,a:[
+ ["We believe in how we play. Goals will come.",2,"The players trust the approach."],
+ ["We need to be far more ruthless.",[3,-2],"The forwards get the message."],
+ ["Ask me again in May.",1,"A wry smile from the front row."]]},
+{id:"smash",w:4,if:f=>f.diff>0&&f.poss<=42,q:f=>`Only ${f.poss}% possession, but you won. Smash and grab?`,a:[
+ ["That was the plan and it worked a treat.",3,"The players enjoy being called clever."],
+ ["I'd win like that every week.",2,"Pragmatism rules."],
+ ["We rode our luck, to be fair.",-1,"Modest, perhaps too modest."]]},
+{id:"tactic",w:2,if:f=>true,q:f=>`You set up ${f.form} with a ${f.style} approach. ${f.diff>0?"Will you stick with it?":"Is it time for a rethink?"}`,a:[
+ ["This is our system. Everyone knows their job.",2,"Clarity helps the players."],
+ ["We adapt to whoever we face.",1,"Flexible, the reporters write."],
+ ["I'll be looking at changes.",[2,-2],"A few players wonder about their place."]]},
+{id:"streakW",w:6,if:f=>f.streak>=3,q:f=>`That's ${f.streak} wins in a row. Can anyone stop you?`,a:[
+ ["One game at a time.",1,"Nobody's getting carried away."],
+ ["Not playing like this.",[6,-4],"Opponents will pin that on the wall."],
+ ["The squad deserves every bit of it.",3,"Confidence keeps growing."]]},
+{id:"streakL",w:7,if:f=>f.streak<=-3,q:f=>`${-f.streak} defeats in a row now. Are you the right person for this job?`,a:[
+ ["Absolutely. We'll come through this together.",4,"The squad rallies round."],
+ ["Judge me at the end of the season.",1,"Defiant."],
+ ["The players have to take responsibility too.",[1,-7],"The mood in the dressing room turns frosty."]]},
+{id:"title",w:3,if:f=>f.played>=8&&f.pos===1,q:f=>`Top of the table. Dare you mention the title?`,a:[
+ ["Yes. We're here to win it.",[5,-4],"The back pages have their story."],
+ ["The table only matters at the end.",1,"Very sensible."],
+ ["Let the fans dream. We'll keep working.",3,"Supporters and players both like it."]]},
+{id:"drop",w:4,if:f=>f.played>=8&&f.pos>f.teams-3,q:f=>`You're in the bottom three. Are you in a relegation fight?`,a:[
+ ["Yes, and we're ready to scrap for it.",3,"Sleeves are rolled up."],
+ ["We're far too good to stay down there.",[4,-4],"Confidence, or denial?"],
+ ["I won't discuss the table.",-1,"It sounds like worry."]]}
+];
+const ordMin=n=>n+ord(n);
+function matchFacts(m){
+ const me=m.s[0].cid===G.me?0:1,S=m.s[me],O=m.s[1-me],goals=m.log.filter(e=>e.type==="goal");
+ let us=0,them=0,behind=false,lastUs=0,lastThem=0,winner=0,blow=0;const tally={};
+ goals.forEach(e=>{const before=us-them;
+  if(e.side===me){us++;lastUs=e.m;tally[e.pid]=(tally[e.pid]||0)+1;if(before===0&&e.m>=85)winner=e.m}
+  else{them++;lastThem=e.m;if(before>=0&&e.m>=85)blow=e.m}
+  if(us<them)behind=true});
+ const ids=Object.keys(tally).map(Number).sort((a,b)=>tally[b]-tally[a]);
+ const young=ids.map(P).find(p=>p.a<=20),sup=ids.find(id=>!m.start[me].includes(id));
+ const find=type=>{const e=m.log.find(x=>x.type===type&&x.side===me);return e?e.pid:null};
+ const red=find("red"),hurt=find("injury"),form=G.table[G.me].form;
+ let streak=0;const last=form.slice(-1);
+ if(last!=="D")for(let i=form.length-1;i>=0&&form[i]===last;i--)streak+=last==="W"?1:-1;
+ const keeperId=m.start[me][0];
+ return {diff:us-them,ga:them,score:`${us}–${them}`,opp:club(O.cid).n,gap:club(G.me).s-club(O.cid).s,
+  poss:Math.round(S.poss/(S.poss+O.poss||1)*100),form:S.t.form,style:TACTICS.passing[1][S.t.passing].toLowerCase(),
+  top:ids.length?{name:P(ids[0]).n,n:tally[ids[0]]}:null,young:young?{name:young.n,age:young.a}:null,supersub:sup!=null?P(sup).n:"",
+  lateWinner:winner&&us>them&&winner===lastUs?ordMin(winner):"",lateBlow:blow&&us<=them&&blow===lastThem?ordMin(blow):"",
+  comeback:behind&&us>=them,red:red!=null&&P(red)?P(red).n:"",injured:hurt!=null&&P(hurt)?P(hurt).n:"",
+  keeper:keeperId!=null&&P(keeperId)?P(keeperId).n:"your keeper",streak,pos:standings().indexOf(G.me)+1,teams:standings().length,played:G.table[G.me].p,home:me===0};
+}
+const REPORTERS=["Sam Okafor, matchday radio","Priya Nair, the evening paper","Tom Brennan, TV touchline","Elena Ruiz, the fan podcast","Marcus Hale, the national press"];
+function buildPress(m){
+ const f=matchFacts(m),recent=G.asked||[];
+ // weighted draw, playing down questions asked recently
+ let pool=QS.filter(q=>q.if(f)).map(q=>({q,k:Math.pow(Math.random(),1/(q.w*(recent.includes(q.id)?.25:1)))})).sort((a,b)=>b.k-a.k).map(x=>x.q);
+ const result=["bigwin","win","draw","loss"],first=pool.find(q=>result.includes(q.id));
+ const chosen=[first,...pool.filter(q=>q!==first&&!result.includes(q.id))].filter(Boolean).slice(0,3);
+ G.asked=[...chosen.map(q=>q.id),...recent].slice(0,8);
+ const who=shuffle(REPORTERS);
+ G.press={title:`${f.home?"Home":"Away"} to ${f.opp}, ${f.score}`,i:0,total:0,
+  qs:chosen.map((q,i)=>({who:who[i],q:q.q(f),a:shuffle(q.a)}))};
+}
+function answerPress(n){
+ const p=G.press,item=p&&p.qs[p.i];if(!item||item.done!=null)return;
+ const [,fx,react]=item.a[n];
+ const d=Array.isArray(fx)?(Math.random()<.55?fx[0]:fx[1]):fx;
+ G.morale=clamp(G.morale+d,0,100);p.total+=d;item.done=n;item.d=d;item.react=Array.isArray(fx)&&d<0?"It backfires. "+react:react;
+}
+const moraleWord=m=>m>=75?"Flying":m>=60?"Good":m>=42?"Steady":m>=28?"Low":"Rock bottom";
+const delta=d=>`<span class="${d>0?"good":d<0?"bad":"mute"}">Morale ${d>0?"+"+d:d<0?"−"+-d:"unchanged"}</span>`;
+function pressView(){
+ const p=G.press;
+ if(!p)return `<div class="card"><p>No interview waiting. Play a match first.</p>${btn("tab","Back to matchday","","home")}</div>`;
+ const item=p.qs[p.i],head=`<p class="mute">${esc(p.title)}</p>`;
+ if(!item)return `<div class="card press"><h2>Interview over</h2>${head}<p>${delta(p.total)} from this interview. The squad's mood is <b>${moraleWord(G.morale).toLowerCase()}</b> (${G.morale}/100).</p>${btn("pressdone","Back to the office","go")}</div>`;
+ return `<div class="card press"><h2>Post-match interview</h2>${head}<p class="mute">Question ${p.i+1} of ${p.qs.length} · ${esc(item.who)}</p>
+ <p class="q">${esc(item.q)}</p>
+ ${item.done==null?`<div class="answers">${item.a.map((a,i)=>btn("answer",esc(a[0]),"",i)).join("")}</div><div class="row" style="margin-top:14px">${btn("pressdone","Skip the interview")}</div>`
+ :`<p><b>You:</b> ${esc(item.a[item.done][0])}</p><p>${esc(item.react)} ${delta(item.d)}</p>${btn("nextq",p.i+1<p.qs.length?"Next question":"Finish","go")}`}</div>`;
+}
+const app=document.getElementById("app");
+let V={tab:"home",league:"eng",sel:null,msg:"",tf:{q:"",pos:"",l:"",max:"",sort:"r",page:0},view:G?G.me:null},M=null,timer=null,speed=250,confirmKey=null;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const KEY="touchline-save-v1";
+let storageOK=true;
+function save(){try{localStorage.setItem(KEY,pack())}catch(e){storageOK=false}}
+function load(){try{const s=localStorage.getItem(KEY);if(s){G=unpack(s);return true}}catch(e){}return false}
+const btn=(a,label,cls="",v="",extra="")=>`<button data-a="${a}" data-v="${v}" class="${cls}" ${extra}>${label}</button>`;
+const nm=p=>esc(p.n)+(p.gen?'<span class="mute" title="Invented player">°</span>':"");
+const status=p=>p.inj?`<span class="bad">Injured ${p.inj}w</span>`:`<span class="${p.f<65?"bad":p.f<80?"warn":""}">${Math.round(p.f)}%</span>`;
+
+function newScreen(){
+ const world=newScreen.w||(newScreen.w=(()=>{const keep=G;newWorld();const w=G;G=keep;return w})());
+ const d=leagueOf(V.league);
+ return `<header><div class="wrap"><div><h1>Touchline Manager</h1><div>Pick your club. 15 leagues, ${world.clubs.length} teams.</div></div></div></header>
+ <main class="wrap"><nav>${DATA.map(l=>btn("league",l[1],l[0]===V.league?"on":"",l[0])).join("")}</nav>
+ <h2>${d[1]} · ${d[2]}</h2><div class="clubs">${world.clubs.filter(c=>c.l===V.league).sort((a,b)=>b.s-a.s).map(c=>{const real=c.sq.map(i=>world.players[i]).filter(p=>!p.gen).sort((a,b)=>b.r-a.r)[0];
+ return btn("start",`<b>${esc(c.n)}</b><span class="mute">Strength ${c.s} · ${money(baseBudget(c))}</span>${real?`<br><span class="mute">Star: ${esc(real.n)}</span>`:""}`,"",c.id)}).join("")}</div>
+ <p class="mute">Squads follow the 2026–27 season (2026 for calendar-year leagues). Ratings, values and budgets are the game's own estimates. Players marked ° are invented to fill out squads.</p>
+ <details><summary>Load a save code</summary><textarea id="code" rows="3" style="width:100%" aria-label="Save code"></textarea>${btn("import","Load save")}</details>
+ ${V.msg?`<p class="warn">${esc(V.msg)}</p>`:""}</main>`;
+}
+function header(){
+ const me=club(G.me),t=standings(),n=G.fx.length;
+ return `<header><div class="wrap"><div><h1>${esc(me.n)}</h1><div>${leagueOf(me.l)[1]} · ${G.season}${["bra","arg","usa"].includes(me.l)?"":"–"+String(G.season+1).slice(2)}</div></div>
+ <div class="stats"><div class="stat"><b>${G.round<n?G.round+1:n}/${n}</b><span>Matchday</span></div><div class="stat"><b>${G.round?t.indexOf(G.me)+1:"–"}</b><span>Position</span></div><div class="stat"><b>${money(G.budget)}</b><span>Transfer budget</span></div><div class="stat"><b>${windowOpen()?"Open":"Shut"}</b><span>Window</span></div><div class="stat"><b>${moraleWord(G.morale)}</b><span>Squad morale</span></div></div></div></header>
+ <nav class="wrap">${[["home","Match"],["tactics","Tactics"],["squad","Squad"],["transfers","Transfers"+(G.offers.length?` (${G.offers.length})`:"")],["table","Table"],["club","Career"]].map(([k,l])=>btn("tab",l,V.tab===k?"on":"",k)).join("")}</nav>`;
+}
+function tableHTML(rows,full){
+ const t=standings(),mine=t.indexOf(G.me);let ids=t;if(!full){const s=clamp(mine-3,0,Math.max(0,t.length-7));ids=t.slice(s,s+7)}
+ return `<div class="scroll"><table><tr><th>#</th><th>Club</th><th class="num">P</th>${full?'<th class="num">W</th><th class="num">D</th><th class="num">L</th>':""}<th class="num">GD</th><th class="num">Pts</th>${full?"<th>Form</th>":""}</tr>${ids.map(id=>{const r=G.table[id];return `<tr class="${id===G.me?"me":""}"><td>${t.indexOf(id)+1}</td><td>${esc(club(id).n)}</td><td class="num">${r.p}</td>${full?`<td class="num">${r.w}</td><td class="num">${r.d}</td><td class="num">${r.l}</td>`:""}<td class="num">${r.gf-r.ga}</td><td class="num"><b>${r.pts}</b></td>${full?`<td>${r.form}</td>`:""}</tr>`}).join("")}</table></div>`;
+}
+const avgXI=(c,xi,form)=>Math.round(xi.reduce((s,id,i)=>s+(id==null?0:eff(P(id),FORMS[form][i][0])),0)/11);
+function home(){
+ const g=myGame(),over=G.round>=G.fx.length;let top="";
+ if(G.summary){const s=G.summary;top=`<div class="note"><b>Season ${s.season} review.</b> You finished ${s.pos}${ord(s.pos)} with ${s.pts} points. ${esc(s.champ)} won the league. ${s.met?'<span class="good">The board are happy.</span>':'<span class="bad">You missed the board\'s target.</span>'} Prize money: ${money(s.prize)}. ${btn("dismiss","Close")}</div>`}
+ let next;
+ if(over)next=`<h2>Season complete</h2><p>Collect your prize money and move on. Players age a year and the transfer window reopens.</p>${btn("endseason","Start next season","go")}`;
+ else if(!g)next=`<h2>No match this week</h2>${btn("skip","Play the round","go")}`;
+ else{const [h,a]=g,o=club(h===G.me?a:h),t=aiTactics(o,club(G.me)),oxi=bestXI(o,t.form);
+  next=`<h2>${h===G.me?"Home":"Away"} to ${esc(o.n)}</h2>
+  <p>Your XI rates <b>${avgXI(club(G.me),G.xi,G.tac.form)}</b>, theirs <b>${avgXI(o,oxi,t.form)}</b>.<br><span class="mute">Scout report: they line up ${t.form}, ${TACTICS.mentality[1][t.mentality].toLowerCase()}, ${TACTICS.passing[1][t.passing].toLowerCase()}, ${TACTICS.pressing[1][t.pressing].toLowerCase()}.</span></p>
+  <div class="row">${btn("kickoff","Kick off","go")}${btn("sim","Instant result")}${btn("tab","Change tactics","","tactics")}</div>`}
+ const last=G.results.at(-1);
+ const p=G.press;
+ if(p&&p.i<p.qs.length)top+=`<div class="note row"><span><b>The press are waiting.</b> ${esc(p.title)}.</span>${btn("tab","Give interview","on","press")}</div>`;
+ return top+`<div class="cols"><div><div class="card">${next}</div><div class="card"><h2>Board target</h2><p>${G.goal[1]}.</p></div>
+ ${last?`<div class="card"><h2>Last round</h2><table>${last.map(([h,a,x,y])=>`<tr class="${h===G.me||a===G.me?"me":""}"><td style="white-space:normal">${esc(club(h).n)}</td><td class="num"><b>${x}–${y}</b></td><td style="white-space:normal">${esc(club(a).n)}</td></tr>`).join("")}</table></div>`:""}</div>
+ <div class="card"><h2>League table</h2>${tableHTML(0,false)}</div></div>`;
+}
+const ord=n=>n%100>10&&n%100<14?"th":["th","st","nd","rd"][n%10]||"th";
+function pitch(form,xi,sel){
+ return `<div class="pitch"><svg viewBox="0 0 300 400" preserveAspectRatio="none" fill="none" stroke="#ffffff80" stroke-width="2"><rect x="10" y="10" width="280" height="380"/><path d="M10 200H290M80 10V70H220V10M80 390V330H220V390"/><circle cx="150" cy="200" r="42"/></svg>
+ ${FORMS[form].map(([pos,x,y],i)=>{const p=xi[i]!=null?P(xi[i]):null;return `<button class="pl ${sel===i?"sel":""}" data-a="slot" data-v="${i}" style="left:${x}%;top:${y}%" aria-label="${pos} ${p?esc(p.n):"empty"}"><i>${p?Math.round(eff(p,pos)):"–"}</i><span>${p?esc(lastName(p)):"empty"}</span><span>${pos}${p&&fit(p,pos)<.9?" ⚠":""}</span></button>`}).join("")}</div>`;
+}
+function tacControls(t){
+ return `<div class="tac"><label>Formation</label><div class="seg">${Object.keys(FORMS).map(f=>btn("form",f,t.form===f?"on":"",f)).join("")}</div></div>`+
+ Object.entries(TACTICS).map(([k,[l,opts,help]])=>`<div class="tac"><label>${l}</label><div class="seg">${opts.map((o,i)=>btn("tac",o,t[k]===i?"on":"",k+":"+i)).join("")}</div><small>${help}</small></div>`).join("");
+}
+function tactics(){
+ const sel=V.sel;let list="";
+ if(sel!=null){const pos=FORMS[G.tac.form][sel][0];
+  list=`<h3>Choose your ${pos}</h3><div class="scroll" style="max-height:260px;overflow-y:auto"><table>${squad(club(G.me)).sort((a,b)=>eff(b,pos)-eff(a,pos)).map(p=>`<tr><td>${btn("assign",G.xi.includes(p.id)?"Swap":"Pick","",p.id,p.inj?"disabled":"")}</td><td><span class="pos">${p.p}</span> ${nm(p)}</td><td class="num"><b>${Math.round(eff(p,pos))}</b></td><td>${status(p)}</td></tr>`).join("")}</table></div>`}
+ return `<div class="cols"><div class="card"><h2>Starting XI · ${avgXI(0,G.xi,G.tac.form)}</h2>${pitch(G.tac.form,G.xi,sel)}<div class="row" style="margin-top:10px">${btn("auto","Pick best XI")}<span class="mute">Tap a shirt to change who plays there.</span></div>${list}</div><div class="card"><h2>Tactics</h2>${tacControls(G.tac)}</div></div>`;
+}
+function squadView(){
+ const c=club(G.me),list=squad(c).sort((a,b)=>POS.indexOf(a.p)-POS.indexOf(b.p)||b.r-a.r);
+ return `<div class="card"><h2>Squad · ${list.length} players</h2><div class="scroll"><table><tr><th>Pos</th><th>Name</th><th class="num">Age</th><th class="num">Rating</th><th>Fitness</th><th class="num">Apps</th><th class="num">Goals</th><th class="num">Assists</th><th class="num">Value</th><th>Transfers</th></tr>
+ ${list.map(p=>`<tr><td><span class="pos">${p.p}</span></td><td>${nm(p)}${G.xi.includes(p.id)?' <span class="good" title="In starting XI">●</span>':""}</td><td class="num">${p.a}</td><td class="num"><b>${p.r}</b></td><td>${status(p)}</td><td class="num">${p.ap}</td><td class="num">${p.g}</td><td class="num">${p.as}</td><td class="num">${money(value(p))}</td><td>${btn("list",G.listed.includes(p.id)?"Listed":"List for sale",G.listed.includes(p.id)?"on":"",p.id)} ${btn("release",confirmKey==="r"+p.id?"Confirm release":"Release","",p.id)}</td></tr>`).join("")}</table></div>
+ <p class="mute">Listed players attract offers after matches while the window is open. ° invented player.</p></div>`;
+}
+function transferResults(){
+ const f=V.tf,q=f.q.toLowerCase();
+ let l=Object.values(G.players).filter(p=>p.c!==G.me&&(!q||p.n.toLowerCase().includes(q)||club(p.c).n.toLowerCase().includes(q))&&(!f.pos||p.p===f.pos)&&(!f.l||club(p.c).l===f.l)&&(!f.max||asking(p)<=+f.max));
+ // asking() sorts a whole squad, so only price the rows we show
+ l.sort((a,b)=>f.sort==="a"?a.a-b.a||b.r-a.r:f.sort==="v"?value(a)-value(b)||b.r-a.r:b.r-a.r||a.a-b.a);
+ const per=25,pages=Math.max(1,Math.ceil(l.length/per));f.page=clamp(f.page,0,pages-1);
+ return `<div class="scroll"><table><tr><th>Pos</th><th>Player</th><th class="num">Age</th><th class="num">Rtg</th><th class="num">Price</th><th></th></tr>${l.slice(f.page*per,(f.page+1)*per).map(p=>{const price=asking(p),why=!windowOpen()?"Window shut":!willJoin(p)?"Not interested":club(G.me).sq.length>=34?"Squad full":price>G.budget?"Can't afford":"";
+ return `<tr><td><span class="pos">${p.p}</span></td><td style="white-space:normal">${nm(p)}<br><small class="mute">${esc(club(p.c).n)}</small></td><td class="num">${p.a}</td><td class="num"><b>${p.r}</b></td><td class="num">${money(price)}</td><td>${why?`<span class="mute">${why}</span>`:btn("buy",confirmKey==="b"+p.id?"Confirm":"Sign",confirmKey==="b"+p.id?"on":"",p.id)+" "+btn("lowball","Bid 85%","",p.id)}</td></tr>`}).join("")}</table></div>
+ <div class="row" style="margin-top:8px">${btn("page","Previous","",-1,f.page?"":"disabled")}<span class="mute">Page ${f.page+1} of ${pages} · ${l.length} players</span>${btn("page","Next","",1,f.page<pages-1?"":"disabled")}</div>`;
+}
+function transfers(){
+ const f=V.tf,sel=(k,opts)=>`<select id="f-${k}" data-f="${k}">${opts.map(([v,l])=>`<option value="${v}" ${f[k]===v?"selected":""}>${l}</option>`).join("")}</select>`;
+ const offers=G.offers.length?`<div class="card"><h2>Offers for your players</h2><table>${G.offers.map((o,i)=>`<tr><td style="white-space:normal">${esc(club(o.c).n)} offer <b>${money(o.fee)}</b> for ${nm(P(o.p))}</td><td class="num">${btn("accept","Accept","on",i)} ${btn("reject","Reject","",i)}</td></tr>`).join("")}</table></div>`:"";
+ return offers+`<div class="card"><h2>Transfer market</h2>${windowOpen()?"":`<p class="warn">The window is shut. It reopens at matchday ${Math.floor(G.fx.length/2)+1} or next season.</p>`}
+ <div class="row" style="margin-bottom:10px"><input id="f-q" data-f="q" placeholder="Player or club" value="${esc(f.q)}" aria-label="Search player or club">${sel("pos",[["","Any position"],...POS.map(p=>[p,p])])}${sel("l",[["","All leagues"],...DATA.map(d=>[d[0],d[1]])])}${sel("max",[["","Any price"],["5","Up to £5m"],["20","Up to £20m"],["50","Up to £50m"],["100","Up to £100m"]])}${sel("sort",[["r","Best first"],["a","Youngest first"],["v","Cheapest first"]])}</div><div id="results">${transferResults()}</div></div>`;
+}
+function tableView(){
+ const scorers=Object.keys(G.table).flatMap(i=>squad(club(+i))).filter(p=>p.g).sort((a,b)=>b.g-a.g||b.as-a.as).slice(0,15);
+ const upcoming=G.fx.slice(G.round,G.round+6).map((r,i)=>{const g=r.find(x=>x.includes(G.me));return `<tr><td>MD ${G.round+i+1}</td><td>${g?(g[0]===G.me?"Home":"Away"):"–"}</td><td>${g?esc(club(g[0]===G.me?g[1]:g[0]).n):"Rest week"}</td></tr>`}).join("");
+ return `<div class="card"><h2>${leagueOf(club(G.me).l)[1]}</h2>${tableHTML(0,true)}</div><div class="cols"><div class="card"><h2>Top scorers</h2><table>${scorers.map(p=>`<tr><td>${nm(p)}</td><td class="mute">${esc(club(p.c).n)}</td><td class="num"><b>${p.g}</b></td></tr>`).join("")||"<tr><td>No goals yet.</td></tr>"}</table></div><div class="card"><h2>Your next fixtures</h2><table>${upcoming||"<tr><td>Season complete.</td></tr>"}</table></div></div>`;
+}
+function career(){
+ return `<div class="cols"><div class="card"><h2>History</h2>${G.history.length?`<table><tr><th>Season</th><th>Finish</th><th class="num">Pts</th><th>Champions</th></tr>${G.history.map(h=>`<tr><td>${h.season}</td><td>${h.pos}${ord(h.pos)}</td><td class="num">${h.pts}</td><td>${esc(h.champ)}</td></tr>`).join("")}</table>`:"<p>Finish a season to see it here.</p>"}</div>
+ <div class="card"><h2>Save game</h2><p>${storageOK?"Progress saves in this browser after every match and deal.":'<span class="bad">This browser is blocking storage. Copy a save code to keep your progress.</span>'}</p>
+ <div class="row">${btn("export","Copy save code")}${btn("quit",confirmKey==="q"?"Confirm: delete this career":"New career")}</div>${V.msg?`<p class="warn">${esc(V.msg)}</p>`:""}<textarea id="code" rows="3" style="width:100%" aria-label="Save code" ${V.code?"":"hidden"}>${V.code?esc(V.code):""}</textarea></div></div>`;
+}
+function scoreHTML(){const [H,A]=M.s;return `<div class="score"><div>${esc(club(H.cid).n)}</div><b>${H.g} – ${A.g}</b><div>${esc(club(A.cid).n)}</div></div><div style="text-align:center;margin-top:6px">${M.min>=90?"Full time":M.min===45&&!timer?"Half time":M.min+"'"}</div>`}
+function statsHTML(){const [H,A]=M.s,tot=H.poss+A.poss||1,stat=(l,a,b)=>`<tr><td class="num">${a}</td><td style="text-align:center" class="mute">${l}</td><td>${b}</td></tr>`;
+ return stat("Possession",Math.round(H.poss/tot*100)+"%",Math.round(A.poss/tot*100)+"%")+stat("Shots",H.sh,A.sh)+stat("On target",H.sot,A.sot)+stat("Bookings",H.yel.size,A.yel.size)}
+function feedHTML(){return M.log.slice().reverse().map(e=>`<p class="${e.type}"><b>${e.m}'</b> ${esc(e.txt)}</p>`).join("")||'<p class="mute">Waiting for kick-off.</p>'}
+function matchView(){
+ const [H,A]=M.s,me=H.cid===G.me?0:1,S=M.s[me],done=M.min>=90;
+ let bench="";
+ if(!done&&!timer){const inPick=V.sel!=null;
+  bench=`<div class="card"><h2>Dugout · ${5-S.subs} subs left</h2>${pitch(S.t.form,S.xi,V.sel)}<p class="mute">${inPick?"Now choose who comes on.":"Tap a shirt to substitute."}</p>${inPick&&S.subs<5?`<table>${squad(club(G.me)).filter(p=>!p.inj&&!S.played.has(p.id)).sort((a,b)=>eff(b,FORMS[S.t.form][V.sel][0])-eff(a,FORMS[S.t.form][V.sel][0])).map(p=>`<tr><td>${btn("subin","Bring on","",p.id)}</td><td><span class="pos">${p.p}</span> ${nm(p)}</td><td class="num">${p.r}</td><td>${status(p)}</td></tr>`).join("")}</table>`:""}${tacControls(S.t)}</div>`}
+ return `<header><div class="wrap" style="display:block" id="score">${scoreHTML()}</div></header>
+ <main class="wrap"><div class="row" style="margin-block:12px">${done?btn("fulltime","Continue","go"):btn("pause",timer?"Pause and make changes":M.min?"Resume":"Kick off","go")+btn("speed",speed>100?"Faster":"Slower")+btn("finish","Skip to full time")}</div>
+ <div id="mvwrap"><div class="row" style="justify-content:space-between;margin-bottom:6px"><span><i class="dot" style="background:${me===0?"#d8f22c":"#ff6b5e"}"></i>${esc(club(H.cid).n)} →</span><span>← ${esc(club(A.cid).n)}<i class="dot" style="background:${me===1?"#d8f22c":"#ff6b5e"}"></i></span></div><div id="mv"></div></div>
+ <div class="cols"><div><div class="card"><h2>Match stats</h2><table id="stats">${statsHTML()}</table></div>
+ <div class="card"><h2>Commentary</h2><div class="feed" id="feed">${feedHTML()}</div></div></div>${bench}</div></main>`;
+}
+function render(){
+ const y=window.scrollY;
+ if(!G)app.innerHTML=newScreen();
+ else if(M){app.innerHTML=matchView();vizMount()}
+ else app.innerHTML=header()+`<main class="wrap">${V.msg&&V.tab!=="club"?`<div class="note">${esc(V.msg)}</div>`:""}${({home,press:pressView,tactics,squad:squadView,transfers,table:tableView,club:career})[V.tab]()}</main>`;
+ window.scrollTo(0,y);
+}
+function stop(){clearInterval(timer);timer=null}
+function tick(){
+ if(M.hold>performance.now())return;
+ step(M);vizMinute();
+ if(M.min===45||M.min>=90){stop();render();return}
+ for(const [id,html] of [["score",scoreHTML],["stats",statsHTML],["feed",feedHTML]])document.getElementById(id).innerHTML=html();
+}
+function run(){stop();timer=setInterval(tick,speed)}
+function endMatch(){stop();finishRound(M);M=null;V.sel=null;save()}
+const A={
+ league:v=>V.league=v,
+ start:v=>{newCareer(+v);V.tab="home";save()},
+ import:()=>{try{G=unpack(document.getElementById("code").value.trim());V.msg="";save()}catch(e){V.msg="That save code couldn't be read. Paste the whole code and try again."}},
+ tab:v=>{V.tab=v;V.sel=null},
+ dismiss:()=>delete G.summary,
+ form:v=>{const t=M?M.s.find(s=>s.cid===G.me).t:G.tac;t.form=v;V.sel=null;if(!M){G.xi=bestXI(club(G.me),v);fixXI()}G.tac.form=M?G.tac.form:v;save()},
+ tac:v=>{const [k,i]=v.split(":");if(M)M.s.find(s=>s.cid===G.me).t[k]=+i;else{G.tac[k]=+i;save()}},
+ slot:v=>{v=+v;if(M){V.sel=V.sel===v?null:v;return}
+  V.sel=V.sel===v?null:v},
+ assign:v=>{v=+v;const i=G.xi.indexOf(v);if(i>=0)G.xi[i]=G.xi[V.sel];G.xi[V.sel]=v;V.sel=null;save()},
+ auto:()=>{G.xi=bestXI(club(G.me),G.tac.form);fixXI();V.sel=null;save()},
+ kickoff:()=>{fixXI();const [h,a]=myGame();M=newMatch(h,a);V.sel=null;run();window.scrollTo(0,0)},
+ sim:()=>{fixXI();const [h,a]=myGame(),m=newMatch(h,a);while(m.min<90)step(m);finishRound(m);save()},
+ skip:()=>{finishRound();save()},
+ pause:()=>{V.sel=null;timer?stop():run()},
+ speed:()=>{speed=speed>100?80:250;if(timer)run()},
+ finish:()=>{stop();while(M.min<90)step(M);M.hold=0;VZ.act=null;VZ.seen=M.log.length},
+ subin:v=>{const i=M.s[0].cid===G.me?0:1;if(!doSub(M,i,V.sel,+v))M.log.push({m:M.min,side:i,type:"sub",txt:"That position can't be filled after a red card."});V.sel=null},
+ fulltime:()=>{endMatch();V.tab=G.press?"press":"home";window.scrollTo(0,0)},
+ answer:v=>{answerPress(+v);save()},
+ nextq:()=>{G.press.i++;save()},
+ pressdone:()=>{G.press=null;V.tab="home";save()},
+ endseason:()=>{endSeason();save()},
+ list:v=>{v=+v;G.listed=G.listed.includes(v)?G.listed.filter(i=>i!==v):[...G.listed,v];save()},
+ release:v=>{const p=P(+v);if(confirmKey!=="r"+v){confirmKey="r"+v;return "keep"}
+  const c=club(G.me);if(c.sq.length<=16||(p.p==="GK"&&squad(c).filter(q=>q.p==="GK").length<2)){V.msg="You can't release that player. Your squad would be too thin.";return}
+  c.sq=c.sq.filter(i=>i!==p.id);delete G.players[p.id];G.listed=G.listed.filter(i=>i!==p.id);G.offers=G.offers.filter(o=>o.p!==p.id);fixXI();V.msg=p.n+" has been released.";save()},
+ buy:v=>{const p=P(+v),price=asking(p);if(confirmKey!=="b"+v){confirmKey="b"+v;return "keep"}
+  if(!windowOpen()||!willJoin(p)||price>G.budget||club(G.me).sq.length>=34)return;
+  G.budget=Math.round((G.budget-price)*10)/10;move(p.id,G.me);V.msg=`${p.n} has signed for ${money(price)}.`;save()},
+ lowball:v=>{const p=P(+v),price=Math.round(asking(p)*.85*10)/10;
+  G.refused=G.refused||{};const k=p.id+":"+G.season+":"+G.round;
+  if(price>G.budget){V.msg="You can't afford that offer.";return}
+  if(!(k in G.refused))G.refused[k]=Math.random()<.35;else{V.msg=`${club(p.c).n} won't hear another low offer for ${p.n} this week.`;return}
+  if(G.refused[k]&&windowOpen()&&willJoin(p)){G.budget=Math.round((G.budget-price)*10)/10;V.msg=`${club(p.c).n} accept. ${p.n} has signed for ${money(price)}.`;move(p.id,G.me);save()}
+  else V.msg=`${club(p.c).n} reject ${money(price)} for ${p.n}.`},
+ page:v=>V.tf.page+=+v,
+ accept:v=>{const o=G.offers[+v];if(club(G.me).sq.length<=16){V.msg="Your squad is too thin to sell anyone.";return}
+  const p=P(o.p);G.budget=Math.round((G.budget+o.fee)*10)/10;move(p.id,o.c);fixXI();V.msg=`${p.n} sold to ${club(o.c).n} for ${money(o.fee)}.`;save()},
+ reject:v=>{G.offers.splice(+v,1)},
+ export:()=>{V.code=pack();V.msg="Save code is in the box below.";try{navigator.clipboard.writeText(V.code).then(()=>{V.msg="Save code copied.";render()},()=>{})}catch(e){}},
+ quit:()=>{if(confirmKey!=="q"){confirmKey="q";return "keep"}try{localStorage.removeItem(KEY)}catch(e){}G=null;V.msg="";V.code="";V.tab="home"}
+};
+app.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;
+ const a=b.dataset.a;if(!["export"].includes(a))V.msg="";
+ const r=A[a](b.dataset.v);if(r!=="keep")confirmKey=null;render()});
+function filter(e){const k=e.target.dataset.f;if(!k)return;V.tf[k]=e.target.value;V.tf.page=0;document.getElementById("results").innerHTML=transferResults()}
+app.addEventListener("input",filter);app.addEventListener("change",filter);
+load();render();
+</script>
+
+</body></html>
